@@ -6,10 +6,10 @@ from fastapi.responses import ORJSONResponse
 import uvicorn
 from src.core.config import settings
 
-
-# from src.routes.about_routes import router as about_routes
-# from src.routes.project_routes import router as project_routers
-# from src.auth.routes import auth_router
+from src.auth.v1.admin.routes.auth import router as auth_admin_routers
+from src.auth.v1.admin.routes.admins import router as admin_admins_routers
+from src.auth.v1.admin.routes.users import router as admin_users_routers
+from src.auth.v1.admin.routes.students import router as admin_students_routers
 from src.core.models import db_connector
 from src.core.models import Base
 
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
 main_app = FastAPI(
     default_response_class=ORJSONResponse,
     lifespan=lifespan,
+    title="GRETA",
 )
 
 main_app.add_middleware(
@@ -36,9 +37,10 @@ main_app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# main_app.include_router(auth_router, prefix=settings.api.prefix, tags=['Authentication'])
-# app.include_router(about_routes, prefix='/api', tags=['About Me'])
-# app.include_router(project_routers, prefix='/api', tags=['Projects'])
+main_app.include_router(auth_admin_routers, prefix=settings.api.admin_auth_prefix, tags=['Authentication'])
+main_app.include_router(admin_admins_routers, prefix=settings.api.admin_admins_prefix, tags=['Gestion des administrateurs'])
+main_app.include_router(admin_users_routers, prefix=settings.api.admin_users_prefix, tags=['Gestion des utilisateurs'])
+main_app.include_router(admin_students_routers, prefix=settings.api.admin_students_prefix, tags=['Gestion des étudiants'])
 
 
 if __name__ == "__main__":

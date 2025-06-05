@@ -16,6 +16,38 @@ class ApiPrefix(BaseModel):
     prefix: str = "/api"
 
 
+class ApiV1Prefix(BaseModel):
+    prefix_v1: str ="/api/v1"
+
+
+class ApiV1PrefixAdmin(BaseModel):
+    # base: ApiV1Prefix = ApiV1Prefix()
+    auth: str ='/auth'
+    admin: str = "/admin"
+    admins: str = "/admins"
+    users: str = "/users"
+    students: str = "/students"
+
+class ApiConfig(BaseModel):
+    v1_base: ApiV1Prefix = ApiV1Prefix()
+    v1_admin: ApiV1PrefixAdmin =ApiV1PrefixAdmin()
+
+    @property
+    def admin_auth_prefix(self) -> str:
+        return f"{self.v1_base.prefix_v1}{self.v1_admin.auth}{self.v1_admin.admin}"
+
+    @property
+    def admin_admins_prefix(self) -> str:
+        return f"{self.v1_base.prefix_v1}{self.v1_admin.admin}{self.v1_admin.admins}"
+
+    @property
+    def admin_users_prefix(self) -> str:
+        return f"{self.v1_base.prefix_v1}{self.v1_admin.admin}{self.v1_admin.users}"
+
+    @property
+    def admin_students_prefix(self) -> str:
+        return f"{self.v1_base.prefix_v1}{self.v1_admin.admin}{self.v1_admin.students}"
+
 class DBConfig(BaseModel):
     url: MySQLDsn
 
@@ -102,7 +134,7 @@ class Settings(BaseSettings):
     db: DBSettings
     jwt: JWTSettings
     run: RunConfig
-    api: ApiPrefix
-
+    # api: ApiPrefix
+    api: ApiConfig
 
 settings = Settings()
