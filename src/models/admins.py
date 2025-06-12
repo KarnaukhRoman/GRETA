@@ -1,9 +1,9 @@
-from sqlalchemy import String, Boolean, Table, Date, DateTime, func, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from .base import Base
-from .mixins.create_update_dt import CrUpDtMixin
-from .mixins.id_int_pk import IdIntPkMixin
-from .mixins.refersh_token import RTokenMixin
+from sqlalchemy import String, Boolean
+from sqlalchemy.orm import Mapped, mapped_column
+from core.db.base import Base
+from core.db.mixins.create_update_dt import CrUpDtMixin
+from core.db.mixins.id_int_pk import IdIntPkMixin
+from core.db.mixins import RTokenMixin
 
 
 class Admin(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
@@ -14,3 +14,4 @@ class Admin(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     is_super_admin: Mapped[bool] = mapped_column(
         Boolean, nullable=True, default=False, comment="1 - super-admin, 0 - admin"
     )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, comment="1 - enable, 0 - disable")

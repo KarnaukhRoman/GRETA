@@ -4,14 +4,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import ORJSONResponse
 import uvicorn
+from fastapi.security import OAuth2PasswordBearer
+
 from src.core.config import settings
 
-from src.auth.v1.admin.routes.auth import router as auth_admin_routers
-from src.auth.v1.admin.routes.admins import router as admin_admins_routers
-from src.auth.v1.admin.routes.users import router as admin_users_routers
-from src.auth.v1.admin.routes.students import router as admin_students_routers
-from src.core.models import db_connector
-from src.core.models import Base
+from auth.v1.admin.routes import admin_router
+from core.db import db_connector
+
 
 
 @asynccontextmanager
@@ -37,11 +36,8 @@ main_app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-main_app.include_router(auth_admin_routers, prefix=settings.api.admin_auth_prefix, tags=['Authentication'])
-main_app.include_router(admin_admins_routers, prefix=settings.api.admin_admins_prefix, tags=['Gestion des administrateurs'])
-main_app.include_router(admin_users_routers, prefix=settings.api.admin_users_prefix, tags=['Gestion des utilisateurs'])
-main_app.include_router(admin_students_routers, prefix=settings.api.admin_students_prefix, tags=['Gestion des étudiants'])
 
+main_app.include_router(admin_router, prefix=settings.api.v1_base.prefix_v1)
 
 if __name__ == "__main__":
     uvicorn.run(

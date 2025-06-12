@@ -1,4 +1,3 @@
-from packaging.metadata import Metadata
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 

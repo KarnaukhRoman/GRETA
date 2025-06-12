@@ -1,0 +1,68 @@
+from sqlalchemy import String, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from core.db.base import Base
+
+from core.db.mixins import CrUpDtMixin
+from core.db.mixins import IdIntPkMixin
+
+
+class User(Base, IdIntPkMixin, CrUpDtMixin):
+    email: Mapped[str] = mapped_column(
+        String(50), unique=True, index=True, nullable=False
+    )
+    password: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+    user_roles: Mapped[list["UserRole"]] = relationship(
+        "UserRole",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="joined",
+    )
+    profile: Mapped[list["UserProfile"]] = relationship(
+        "UserProfile",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+    @property
+    def roles(self):
+        return [ur.role for ur in self.user_roles]
+
+    @property
+    def is_admin(self) -> bool:
+        return any(role.name == "admin" for role in self.roles)
+
+
+class Role(IdIntPkMixin, Base):
+    name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+
+    user_roles: Mapped[list["UserRole"]] = relationship(
+        "UserRole", back_populates="role", lazy="joined"
+    )
+
+
+class UserRole(Base, CrUpDtMixin):
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role_id: Mapped[int] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    # created_at: Mapped[datetime] = mapped_column('created_at', DateTime, default=func.now(), nullable=True)
+    # note: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    user: Mapped["User"] = relationship("User", back_populates="user_roles")
+    role: Mapped["Role"] = relationship("Role", back_populates="user_roles")
+
+
+class UserProfile(Base, IdIntPkMixin, CrUpDtMixin):
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    first_name: Mapped[str] = mapped_column(String(50))
+    last_name: Mapped[str] = mapped_column(String(50))
+    phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
+    user = relationship("User", back_populates="profile")

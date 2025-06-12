@@ -28,10 +28,25 @@ class CurrentUser(BaseModel):
     roles: list[str]
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 
 # 🔄 Опціонально — для оновлення пароля
 class ChangePasswordRequest(BaseModel):
     old_password: str
     new_password: str = Field(min_length=6, max_length=10)
+
+
+class TokenInfo(BaseModel):
+    token: str
+
+
+class UserDataFromToken(BaseModel):
+    id: str = Field(..., alias="sub")
+    email: str
+    is_super_admin: bool
+    type: str
+
+    class Config:
+        extra = "ignore"  # ігноруємо зайві поля
+        validate_by_name = True  # дозволяє використовувати 'id' при створенні об'єкта
