@@ -4,11 +4,13 @@ from pydantic import field_validator, EmailStr, SecretStr, Field
 from pydantic import BaseModel, MySQLDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import load_dotenv
+
 #
 load_dotenv()
 
+
 class RunConfig(BaseModel):
-    host: str = 'localhost'
+    host: str = "localhost"
     http_port: int = 8000
 
 
@@ -17,24 +19,29 @@ class ApiPrefix(BaseModel):
 
 
 class ApiV1Prefix(BaseModel):
-    prefix_v1: str ="/api/v1"
+    prefix_v1: str = "/api/v1"
 
 
 class ApiV1PrefixAdmin(BaseModel):
     # base: ApiV1Prefix = ApiV1Prefix()
-    auth: str ='/auth'
+    auth: str = "/auth"
     admin: str = "/admin"
     admins: str = "/admins"
     users: str = "/users"
     students: str = "/students"
 
+
 class ApiConfig(BaseModel):
     v1_base: ApiV1Prefix = ApiV1Prefix()
-    v1_admin: ApiV1PrefixAdmin =ApiV1PrefixAdmin()
+    v1_admin: ApiV1PrefixAdmin = ApiV1PrefixAdmin()
 
     @property
     def admin_auth_prefix(self) -> str:
         return f"{self.v1_base.prefix_v1}{self.v1_admin.auth}{self.v1_admin.admin}"
+
+    @property
+    def admin_auth_prefix_login(self) -> str:
+        return f"{self.v1_base.prefix_v1}{self.v1_admin.admin}{self.v1_admin.auth}"
 
     @property
     def admin_admins_prefix(self) -> str:
@@ -47,6 +54,7 @@ class ApiConfig(BaseModel):
     @property
     def admin_students_prefix(self) -> str:
         return f"{self.v1_base.prefix_v1}{self.v1_admin.admin}{self.v1_admin.students}"
+
 
 class DBConfig(BaseModel):
     url: MySQLDsn
@@ -129,12 +137,13 @@ class Settings(BaseSettings):
         env_file="../../.env",
         case_sensitive=False,
         env_nested_delimiter="__",
-        env_prefix="APP_GRETA__"
+        env_prefix="APP_GRETA__",
     )
     db: DBSettings
     jwt: JWTSettings
     run: RunConfig
     # api: ApiPrefix
     api: ApiConfig
+
 
 settings = Settings()

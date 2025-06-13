@@ -1,15 +1,12 @@
 from typing import List
 
 from fastapi import HTTPException
-from starlette import status
 
 from auth.v1.admin.schemas.user_schema import (
-    UserCreateResponseSchema,
-    UserProfileSchema,
     UserUpdateSchema,
 )
 from auth.v1.admin.services.auth_services import AuthService
-from auth.v1.admin.services.user_dal import UserDAL
+from auth.v1.admin.dal.user_dal import UserDAL
 from models import User
 
 
@@ -27,7 +24,7 @@ class UserAppService:
     async def service_get_all_users(self, status) -> List[User]:
         return await self.user_dal.get_all_users(status)
 
-    async def service_create_user(self, user_data) -> UserCreateResponseSchema:
+    async def service_create_user(self, user_data):
         existing_user = await self.user_dal.get_user_by_email(user_data.email)
         if existing_user:
             raise HTTPException(
@@ -36,23 +33,24 @@ class UserAppService:
         try:
             user_data.password = self.auth_service.get_password_hash(user_data.password)
 
-            user_orm, user_profile_orm = await self.user_dal.create_user(user_data)
+            user_orm = await self.user_dal.create_user(user_data)
         except HTTPException as e:
             await self.user_dal.db.rollback()
             raise HTTPException(
                 status_code=500,
                 detail=f"Error creating user: {str(e)}",
             )
-        return UserCreateResponseSchema(
-            id=user_orm.id,
-            email=user_orm.email,
-            is_active=user_orm.is_active,
-            profile=(
-                UserProfileSchema.model_validate(user_profile_orm)
-                if user_profile_orm
-                else None
-            ),
-        )
+        # return UserCreateResponseSchema(
+        #     id=user_orm.id,
+        #     email=user_orm.email,
+        #     is_active=user_orm.is_active,
+        #     profile=(
+        #         UserProfileSchema.model_validate(user_profile_orm)
+        #         if user_profile_orm
+        #         else None
+        #     ),
+        # )
+        return user_orm
 
     async def service_update_user(self, user_id: int, user_data: UserUpdateSchema):
         existing_user = await self.user_dal.get_user_by_id(user_id)
@@ -80,7 +78,7 @@ class UserAppService:
         final_update_data = {**update_data, **special_fields}
 
         # Окремо обробити профіль
-        profile_data = final_update_data.pop("profile", None)
+        profile_data = final_update_data.pop("user_profile", None)
 
         # Оновлення
         if final_update_data:

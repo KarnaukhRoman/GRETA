@@ -2,11 +2,11 @@ from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.base import Base
 
-from core.db.mixins import CrUpDtMixin
+from core.db.mixins import CrUpDtMixin, RTokenMixin
 from core.db.mixins import IdIntPkMixin
 
 
-class User(Base, IdIntPkMixin, CrUpDtMixin):
+class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     email: Mapped[str] = mapped_column(
         String(50), unique=True, index=True, nullable=False
     )
@@ -20,7 +20,7 @@ class User(Base, IdIntPkMixin, CrUpDtMixin):
         passive_deletes=True,
         lazy="joined",
     )
-    profile: Mapped[list["UserProfile"]] = relationship(
+    user_profile: Mapped["UserProfile"] = relationship(
         "UserProfile",
         back_populates="user",
         uselist=False,
@@ -35,6 +35,36 @@ class User(Base, IdIntPkMixin, CrUpDtMixin):
     @property
     def is_admin(self) -> bool:
         return any(role.name == "admin" for role in self.roles)
+
+        # Список полів, які треба проксувати з профілю
+        # Просто додайте сюди нові поля, і вони автоматично стануть доступними
+
+    PROFILE_FIELDS = [
+        "first_name",
+        "last_name",
+        "phone_number",
+        # "birth_date",
+        # "address",
+        # "city",
+        # "postal_code",
+    ]
+
+    def __getattr__(self, name):
+        """Автоматично проксує поля з user_profile"""
+        if name in self.PROFILE_FIELDS:
+            if self.user_profile:
+                return getattr(self.user_profile, name, "")
+            return ""
+        raise AttributeError(
+            f"'{self.__class__.__name__}' object has no attribute '{name}'"
+        )
+
+    @property
+    def full_name(self) -> str:
+        """Повертає повне ім'я користувача"""
+        if self.user_profile:
+            return f"{self.first_name} {self.last_name}"  # Тепер використовуємо проксовані поля
+        return ""
 
 
 class Role(IdIntPkMixin, Base):
@@ -65,4 +95,4 @@ class UserProfile(Base, IdIntPkMixin, CrUpDtMixin):
     first_name: Mapped[str] = mapped_column(String(50))
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
-    user = relationship("User", back_populates="profile")
+    user = relationship("User", back_populates="user_profile")

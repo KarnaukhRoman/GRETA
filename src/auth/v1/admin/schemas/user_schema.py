@@ -42,7 +42,7 @@ class UserProfileUpdateSchema(BaseModel):
 class UserSchema(BaseModel):
     id: int
     email: str
-    profile: UserProfileSchema | None  # None — якщо профілю ще немає
+    user_profile: UserProfileSchema | None  # None — якщо профілю ще немає
 
     class Config:
         from_attributes = True
@@ -52,14 +52,14 @@ class UserCreateSchema(BaseModel):
     email: EmailStr
     password: str
     is_active: bool = True
-    profile: Optional[UserProfileSchema] = None
+    user_profile: Optional[UserProfileSchema] = None
 
 
 class UserCreateResponseSchema(BaseModel):
     id: int
     email: EmailStr
     is_active: bool = True
-    profile: Optional[UserProfileSchema] = None
+    user_profile: Optional[UserProfileSchema] = None
 
     class Config:
         from_attributes = True
@@ -74,7 +74,7 @@ class UserUpdateSchema(BaseModel):
     #     pattern=r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).*$",  # Приклад: 1 велика, 1 мала, 1 цифра
     # )
     is_active: Optional[bool] = None  # Виправлено синтаксис
-    profile: Optional[UserProfileUpdateSchema] = None
+    user_profile: Optional[UserProfileUpdateSchema] = None
 
 
 class UserProfileResponseSchema(BaseModel):
@@ -111,7 +111,7 @@ class UserFullResponseSchema(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
-    profile: Optional[UserProfileResponseSchema] = None
+    user_profile: Optional[UserProfileResponseSchema] = None
     user_roles: List[UserRoleResponseSchema] = []
     # НЕ включаємо password в відповідь!
 
@@ -125,7 +125,7 @@ class UserSafeResponseSchema(BaseModel):
     id: int
     email: EmailStr
     is_active: bool
-    profile: Optional[UserProfileResponseSchema] = None
+    user_profile: Optional[UserProfileResponseSchema] = None
     # Без created_at, updated_at, user_roles для простішої відповіді
 
     class Config:

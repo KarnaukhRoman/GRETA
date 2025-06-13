@@ -2,8 +2,16 @@ __all__ = (
     "Admin",
     "User",
     "UserProfile",
+    "Student",
+    "StudentProfile",
+    "Employer",
+    "EmployerProfile",
 )
 
 from .admins import Admin
 from .users import User
 from .users import UserProfile
+from .students import Student
+from .students import StudentProfile
+from .employers import Employer
+from .employers import EmployerProfile

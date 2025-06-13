@@ -41,7 +41,7 @@ class UserDAL:
         stmt = (
             select(User)
             .where(User.id == user_id)
-            .options(selectinload(User.profile))  # завантажити пов’язаний профіль
+            .options(selectinload(User.user_profile))  # завантажити пов’язаний профіль
         )
         result = await self.db.execute(stmt)
         return result.unique().scalars().first()
@@ -50,14 +50,14 @@ class UserDAL:
         """Отримати користувача з усіма зв'язками для перевірки та логування"""
         result = await self.db.execute(
             select(User)
-            .options(selectinload(User.profile), selectinload(User.user_roles))
+            .options(selectinload(User.user_profile), selectinload(User.user_roles))
             .where(User.id == user_id)
         )
         return result.scalar_one_or_none()
 
     async def get_all_users(self, status):
         stmt = select(User).options(
-            selectinload(User.profile), selectinload(User.user_roles)
+            selectinload(User.user_profile), selectinload(User.user_roles)
         )
         if status == "active":
             stmt = stmt.where(User.is_active == True)
@@ -67,7 +67,7 @@ class UserDAL:
         result = await self.db.execute(stmt)
         return result.unique().scalars().all()
 
-    async def create_user(self, user_data) -> tuple[User, Optional[UserProfileSchema]]:
+    async def create_user(self, user_data) -> User:
         user_dict = user_data.dict(exclude={"profile"})
         new_user = User(**user_dict)
         # Створюємо користувача
@@ -87,7 +87,11 @@ class UserDAL:
         await self.db.commit()
         await self.db.refresh(new_user)
 
-        return new_user, new_profile
+        if user_data.profile:
+            new_user = await self.get_user_with_profile(new_user.id)
+
+        # return new_user, new_profile
+        return new_user
         # return UserCreateResponse(
         #     id=new_user.id,
         #     email=new_user.email,

@@ -1,30 +1,132 @@
-from fastapi import APIRouter
+from enum import Enum
+from typing import List
+
+from fastapi import APIRouter, Depends, Query, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from auth.v1.admin.schemas.student_schema import (
+    StudentCreateSchema,
+    StudentCreateResponseSchema,
+    StudentSafeResponseSchema,
+    StudentUpdateSchema,
+    StudentStatusUpdate,
+)
+from auth.v1.admin.services.auth_services import AuthService
+from auth.v1.admin.services.student_serveces import StudentAppService
+from auth.v1.admin.dal.student_dal import StudentDAL
+from core.db import db_connector
 
 router = APIRouter()
 
-@router.get("/")
-async def list_students():
-    return [{"id": 1, "name": "Student 1"}]
 
-@router.get("/{id}")
-async def get_student(id: int):
-    return {"id": id, "name": f"Student {id}"}
+class StudentStatus(str, Enum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    ALL = "all"
 
-@router.post("/")
-async def create_student():
-    return {"message": "Student created"}
+
+def get_auth_service() -> AuthService:
+    return AuthService()
+
+
+def get_student_dal(db: AsyncSession = Depends(db_connector.get_session)) -> StudentDAL:
+    return StudentDAL(db)
+
+
+def get_student_app_service(
+    student_dal: StudentDAL = Depends(get_student_dal),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> StudentAppService:
+    return StudentAppService(student_dal, auth_service)
+
+
+@router.get("/", response_model=List[StudentSafeResponseSchema])
+async def list_students(
+    status: StudentStatus = Query(
+        StudentStatus.ACTIVE, description="Filter student: active, inactive or all"
+    ),
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+
+    try:
+        students = await student_app_service.service_get_all_students(status)
+        return students
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{id}", response_model=StudentSafeResponseSchema)
+async def get_student(
+    id: int,
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+    student = await student_app_service.service_get_student_with_profile_by_id(int(id))
+    return student
+
+
+@router.post("/", response_model=StudentCreateResponseSchema)
+async def create_student(
+    student_data: StudentCreateSchema,
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+    new_student = await student_app_service.service_create_student(student_data)
+    return new_student
+
 
 @router.put("/{id}")
-async def update_student(id: int):
-    return {"message": f"Student {id} updated"}
+async def update_student(
+    id: int,
+    student_data: StudentUpdateSchema,
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+    try:
+        updated_student = await student_app_service.service_update_student(
+            id, student_data
+        )
+        return updated_student
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 @router.delete("/{id}")
-async def delete_student(id: int):
-    return {"message": f"Student {id} deleted"}
+async def delete_student(
+    id: int, student_app_service: StudentAppService = Depends(get_student_app_service)
+):
+    try:
+        result = await student_app_service.service_delete_student(id)
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-@router.patch("/disable/{id}")
-async def disable_student(id: int):
-    return {"message": f"Student {id} disabled"}
+
+@router.patch("/{id}/status")
+async def disable_student(
+    id: int,
+    status: StudentStatusUpdate,  # Очікує {"is_active": true/false}
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+    try:
+        update_student = await student_app_service.service_update_student_status(
+            id, status.is_active
+        )
+        return {
+            "id": update_student.id,
+            "email": update_student.email,
+            "is_active": update_student.is_active,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 @router.patch("/reset-password/{id}")
 async def reset_student_password(id: int):
