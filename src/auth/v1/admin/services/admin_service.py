@@ -1,25 +1,12 @@
 from typing import List
 
-from fastapi import HTTPException, Depends
-from fastapi.security import OAuth2PasswordBearer
-from pydantic import EmailStr
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete
+from fastapi import HTTPException
+
 
 from auth.v1.admin.dal.admin_dal import AdminDAL
 from auth.v1.admin.schemas.admin_schema import AdminCreate, AdminUpdate
 from auth.v1.admin.services.auth_services import AuthService
 from models import Admin
-
-
-# from auth.v1.admin.schemas.admin import AdminCreate, AdminUpdate
-# class AdminAppService:
-#     oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
-#
-#     def __init__(self, admin_dal: AdminDAL, auth_service: AuthService):
-#         self.admin_dal = admin_dal
-#         self.auth_service = auth_service
 
 
 class AdminAppService:
@@ -28,8 +15,8 @@ class AdminAppService:
         self.admin_dal = admin_dal
         self.auth_service = auth_service
 
-    async def service_get_admin_by_id(self, id: int):
-        existing_admin = await self.admin_dal.get_admin_by_id(id)
+    async def service_get_admin_by_id(self, admin_id: int):
+        existing_admin = await self.admin_dal.get_admin_by_id(admin_id)
         if not existing_admin:
             raise HTTPException(
                 status_code=404, detail=f"Employer with id {id} not exists"
@@ -38,21 +25,6 @@ class AdminAppService:
 
     async def service_get_all_admins(self, status) -> List[Admin]:
         return await self.admin_dal.get_all_admins(status)
-
-    # async def get_user_by_email(self, email: EmailStr):
-    #     stmt = select(Admin).where(Admin.email == email)
-    #     result = await self.db.execute(stmt)
-    #     return result.scalar_one_or_none()
-    #
-    # async def get_user_by_id(self, user_id: int):
-    #     stmt = select(Admin).where(Admin.id == user_id)
-    #     result = await self.db.execute(stmt)
-    #     return result.scalar_one_or_none()
-    #
-    # async def get_all_users(self):
-    #     stmt = select(Admin)
-    #     result = await self.db.execute(stmt)
-    #     return result.scalars().all()
 
     async def service_create_admin(self, data: AdminCreate):
         data.password = self.auth_service.get_password_hash(data.password)
@@ -81,6 +53,9 @@ class AdminAppService:
             )
         delete_admin = await self.admin_dal.delete_admin(admin_id)
         return delete_admin
+
+    async def service_refresh_token(self, refresh_token: str):
+        pass
 
     async def update_refresh_token(self, user: Admin, refresh_token: str):
         user.refresh_token = refresh_token

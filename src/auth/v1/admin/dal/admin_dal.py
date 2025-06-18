@@ -1,73 +1,118 @@
-from pydantic import EmailStr
+from typing import Optional
+
+from sqlalchemy import update, delete
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update, delete
+from sqlalchemy.future import select
+from sqlalchemy.orm import selectinload
 
-from auth.v1.admin.schemas.admin_schema import AdminCreate, AdminUpdate
+from dal.generic_refresh_token_dal import GenericRefreshTokenDAL
 from models import Admin
-
-# from auth.v1.admin.schemas.admin import AdminCreate, AdminUpdate
+from models import AdminRefreshToken
 
 
 class AdminDAL:
     def __init__(self, db: AsyncSession):
         self.db = db
+        self.refresh_tokens = GenericRefreshTokenDAL[AdminRefreshToken](
+            db, AdminRefreshToken
+        )
 
-    async def get_user_by_email(self, email: EmailStr):
+    async def get_admin_by_id(self, admin_id: int):
+        """Отримати адміна за ID"""
+        stmt = select(Admin).where(Admin.id == admin_id)
+        result = await self.db.execute(stmt)
+        return result.unique().scalar_one_or_none()
+
+    async def get_admin_by_email(self, email: str):
         stmt = select(Admin).where(Admin.email == email)
         result = await self.db.execute(stmt)
-        return result.scalar_one_or_none()
+        return result.unique().scalar_one_or_none()
 
-    async def get_admin_by_id(self, user_id: int):
-        stmt = select(Admin).where(Admin.id == user_id)
+    async def check_email_exists(self, email: str, exclude_admin_id: int = None):
+        """Перевірити чи існує email (виключаючи поточного адміна)"""
+        stmt = select(Admin).where(Admin.email == email)
+        if exclude_admin_id:
+            stmt = stmt.where(Admin.id != exclude_admin_id)
         result = await self.db.execute(stmt)
+        return result.unique().scalar_one_or_none() is not None
+
+    async def get_admin_with_relations(self, admin_id: int):
+        """Отримати адміна з усіма зв'язками для перевірки та логування"""
+        result = await self.db.execute(
+            select(Admin)
+            .options(selectinload(Admin.refresh_tokens))
+            .where(Admin.id == admin_id)
+        )
         return result.scalar_one_or_none()
 
     async def get_all_admins(self, status):
-        stmt = select(Admin)
+        stmt = select(Admin).options(selectinload(Admin.refresh_tokens))
         if status == "active":
             stmt = stmt.where(Admin.is_active == True)
         elif status == "inactive":
             stmt = stmt.where(Admin.is_active == False)
 
         result = await self.db.execute(stmt)
-        return result.scalars().all()
+        return result.unique().scalars().all()
 
-    async def create_admin(self, data: AdminCreate):
-        new_admin = Admin(**data.model_dump())
+    async def create_admin(self, admin_data) -> Admin:
+        admin_dict = admin_data.dict()
+        new_admin = Admin(**admin_dict)
         self.db.add(new_admin)
         await self.db.commit()
         await self.db.refresh(new_admin)
         return new_admin
 
-    async def update_admin(self, admin_id: int, data: AdminUpdate):
-        stmt = (
-            update(Admin)
-            .where(Admin.id == admin_id)
-            .values(**data.model_dump(exclude_unset=True))
-            # .returning(Admin)   MySQL does not support the RETURNING statement. This feature is available in PostgreSQL, but not in MySQL
-        )
-        result = await self.db.execute(stmt)
+    async def update_admin(self, admin_id: int, data: dict):
+        """Оновити дані адміна"""
+        stmt = update(Admin).where(Admin.id == admin_id).values(**data)
+        await self.db.execute(stmt)
         await self.db.commit()
 
-        if result.rowcount == 0:
-            return None
-        result = await self.db.execute(select(Admin).where(Admin.id == admin_id))
-        return result.scalars().first()
-
-    async def delete_admin(self, admin_id: int):
-        delete_user = await self.get_admin_by_id(admin_id)
-        if not delete_user:
-            return None
+    async def update_admin_status(self, admin_id: int, status):
         try:
-            stmt = delete(Admin).where(Admin.id == admin_id)
+            stmt = update(Admin).where(Admin.id == admin_id).values(is_active=status)
             result = await self.db.execute(stmt)
-            await self.db.commit()
-            return delete_user
-        except SQLAlchemyError as e:
-            print(f"Error occurred: {e}")
-            raise
 
-    async def update_refresh_token(self, user: Admin, refresh_token: str):
-        user.refresh_token = refresh_token
+            if result.rowcount == 0:
+                raise ValueError(f"Адмін з ID {admin_id} не знайдений")
+
+            await self.db.commit()
+
+            updated_admin = await self.get_admin_by_id(admin_id)
+            return updated_admin
+
+        except SQLAlchemyError as e:
+            await self.db.rollback()
+            raise ValueError(f"Помилка при оновленні статусу: {str(e)}")
+
+    async def delete_admin(self, admin_id: int) -> bool:
+        """
+        Видалити адміна
+        Каскадне видалення спрацює автоматично
+        """
+        result = await self.db.execute(delete(Admin).where(Admin.id == admin_id))
         await self.db.commit()
+        return result.rowcount > 0
+
+    async def soft_delete_admin(self, admin_id: int) -> bool:
+        """
+        М'яке видалення - деактивація адміна
+        """
+        result = await self.db.execute(
+            update(Admin).where(Admin.id == admin_id).values(is_active=False)
+        )
+        await self.db.commit()
+        return result.rowcount > 0
+
+    async def update_refresh_token(self, admin_id: int, token_hash: str, expires_at):
+        """Оновити refresh токен для адміна"""
+        new_token = AdminRefreshToken(
+            admin_id=admin_id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        self.db.add(new_token)
+        await self.db.commit()
+        return new_token

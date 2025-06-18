@@ -43,10 +43,19 @@ class AuthService:
         tokenUrl=settings.api.admin_auth_prefix_login + "/login", auto_error=False
     )
 
-    async def create_access_token(self, data: dict):
+    async def create_access_token(
+        self, data: dict, expires_delta: Optional[timedelta] = None
+    ):
         to_encode = data.copy()
         print(data)
-        expire = datetime.now(timezone.utc) + timedelta(minutes=self.JWT_TIME_EXPIRES)
+
+        if expires_delta:
+            expire = datetime.now(timezone.utc) + expires_delta
+        else:
+            expire = datetime.now(timezone.utc) + timedelta(
+                minutes=self.JWT_TIME_EXPIRES
+            )
+
         to_encode.update(
             {"iat": datetime.now(timezone.utc), "exp": expire, "type": "access_token"}
         )
@@ -57,10 +66,15 @@ class AuthService:
         return encoded_access_token
 
     async def create_refresh_token(
-        self, data: dict, expires_delta: Optional[float] = None
+        self, data: dict, expires_delta: Optional[timedelta] = None
     ):
         to_encode = data.copy()
-        expire = datetime.now(timezone.utc) + timedelta(days=self.JWT_REFRESH_DAY)
+
+        if expires_delta:
+            expire = datetime.now(timezone.utc) + expires_delta
+        else:
+            expire = datetime.now(timezone.utc) + timedelta(days=self.JWT_REFRESH_DAY)
+
         to_encode.update(
             {"iat": datetime.now(timezone.utc), "exp": expire, "type": "refresh_token"}
         )
@@ -146,10 +160,10 @@ class AuthService:
 
         token_data = {"sub": str(user.id), "email": user.email}
         access_token = self.create_access_token(
-            token_data, expires_delta=timedelta(minutes=30)
+            token_data,
         )
-        refresh_token = self.create_access_token(
-            token_data, expires_delta=timedelta(days=7)
+        refresh_token = self.create_refresh_token(
+            token_data,
         )
 
         return {
@@ -172,13 +186,19 @@ class AuthService:
         payload = self.decode_token(refresh_token)
         user_id = payload.get("sub")
 
+        if payload.get("type") != "refresh":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type"
+            )
         if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid refresh token")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+            )
 
         token_data = {"sub": user_id, "email": payload.get("email")}
 
         new_access_token = self.create_access_token(
-            token_data, expires_delta=timedelta(minutes=30)
+            token_data, expires_delta=timedelta(minutes=self.JWT_TIME_EXPIRES)
         )
         return {"access_token": new_access_token, "token_type": "bearer"}
 

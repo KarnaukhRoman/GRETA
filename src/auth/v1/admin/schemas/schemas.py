@@ -8,12 +8,6 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=6, max_length=10)
 
 
-# ✅ Відповідь при успішному логіні
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
 # 🧾 JWT токен зі вбудованим user_id
 class TokenData(BaseModel):
     user_id: int

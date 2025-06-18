@@ -29,6 +29,7 @@ class ApiV1PrefixAdmin(BaseModel):
     admins: str = "/admins"
     users: str = "/users"
     students: str = "/students"
+    employers: str = "/employers"
 
 
 class ApiConfig(BaseModel):

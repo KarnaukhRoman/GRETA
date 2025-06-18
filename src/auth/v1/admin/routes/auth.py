@@ -22,7 +22,7 @@ from auth.v1.admin.services.auth_services import AuthService
 from core.config import settings
 from core.db import db_connector
 from models import Admin
-from schemas.auth import LoginСredentials, TokenModel
+from schemas.auth import LoginСredentials, TokenModel, TokenResponse
 
 router = APIRouter()
 
@@ -83,7 +83,11 @@ async def login(
 
 # todo Renewing an expired token
 @router.post("/refresh")
-async def refresh_token():
+async def refresh_token(
+    request: TokenResponse,
+    admin_app_service: AdminAppService = Depends(get_admin_app_service),
+):
+
     return {"access_token": "new_token"}
 
 

@@ -1,6 +1,7 @@
 from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.base import Base
+from core.db.base_token import BaseRefreshToken
 
 from core.db.mixins import CrUpDtMixin, RTokenMixin
 from core.db.mixins import IdIntPkMixin
@@ -26,6 +27,10 @@ class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
         uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+
+    refresh_tokens: Mapped[list["UserRefreshToken"]] = relationship(
+        "AdminRefreshToken", back_populates="admin", cascade="all, delete-orphan"
     )
 
     @property
@@ -96,3 +101,12 @@ class UserProfile(Base, IdIntPkMixin, CrUpDtMixin):
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
     user = relationship("User", back_populates="user_profile")
+
+
+class UserRefreshToken(BaseRefreshToken):
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+    user: Mapped["User"] = relationship("User", back_populates="refresh_tokens")

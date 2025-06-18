@@ -1,6 +1,7 @@
 from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.base import Base
+from core.db.base_token import BaseRefreshToken
 
 from core.db.mixins import CrUpDtMixin, RTokenMixin
 from core.db.mixins import IdIntPkMixin
@@ -19,6 +20,10 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
         uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+
+    refresh_tokens: Mapped[list["EmployerRefreshToken"]] = relationship(
+        "EmployerRefreshToken", back_populates="employer", cascade="all, delete-orphan"
     )
 
     # Список полів, які треба проксувати з профілю
@@ -59,3 +64,16 @@ class EmployerProfile(Base, IdIntPkMixin, CrUpDtMixin):
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
     employer = relationship("Employer", back_populates="employer_profile")
+
+
+class EmployerRefreshToken(BaseRefreshToken):
+
+    employer_id: Mapped[int] = mapped_column(
+        ForeignKey("employers.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    employer: Mapped["Employer"] = relationship(
+        "Employer", back_populates="refresh_tokens"
+    )

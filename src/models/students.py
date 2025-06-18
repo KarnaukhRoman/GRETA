@@ -1,6 +1,7 @@
 from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.base import Base
+from core.db.base_token import BaseRefreshToken
 
 from core.db.mixins import CrUpDtMixin, RTokenMixin
 from core.db.mixins import IdIntPkMixin
@@ -19,6 +20,10 @@ class Student(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
         uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+
+    refresh_tokens: Mapped[list["StudentRefreshToken"]] = relationship(
+        "AdminRefreshToken", back_populates="admin", cascade="all, delete-orphan"
     )
 
     # Список полів, які треба проксувати з профілю
@@ -59,3 +64,15 @@ class StudentProfile(Base, IdIntPkMixin, CrUpDtMixin):
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
     student = relationship("Student", back_populates="student_profile")
+
+
+class StudentRefreshToken(BaseRefreshToken):
+
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student: Mapped["Student"] = relationship(
+        "Student", back_populates="refresh_tokens"
+    )

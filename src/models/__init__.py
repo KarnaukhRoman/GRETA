@@ -1,5 +1,6 @@
 __all__ = (
     "Admin",
+    "AdminRefreshToken",
     "User",
     "UserProfile",
     "Student",
@@ -9,6 +10,7 @@ __all__ = (
 )
 
 from .admins import Admin
+from .admins import AdminRefreshToken
 from .users import User
 from .users import UserProfile
 from .students import Student

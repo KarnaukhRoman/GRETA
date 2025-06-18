@@ -9,6 +9,8 @@ from sqlalchemy.orm import selectinload
 from auth.v1.admin.schemas.user_schema import (
     UserProfileSchema,
     UserSchema,
+    UserCreateSchema,
+    UserUpdateSchema,
 )
 from models import User
 from models import UserProfile
@@ -41,7 +43,7 @@ class UserDAL:
         stmt = (
             select(User)
             .where(User.id == user_id)
-            .options(selectinload(User.user_profile))  # завантажити пов’язаний профіль
+            .options(selectinload(User.user_profile))  # завантажити пов'язаний профіль
         )
         result = await self.db.execute(stmt)
         return result.unique().scalars().first()
@@ -77,9 +79,6 @@ class UserDAL:
         # Створюємо профіль якщо є дані
         new_profile = None
         if user_data.profile:
-            # new_profile = await self.create_user_profile(
-            #     new_user.id, user_data.profile.dict()
-            # )
             profile_data = user_data.profile.model_dump()
             new_profile = UserProfile(user_id=new_user.id, **profile_data)
             self.db.add(new_profile)
@@ -90,16 +89,7 @@ class UserDAL:
         if user_data.profile:
             new_user = await self.get_user_with_profile(new_user.id)
 
-        # return new_user, new_profile
         return new_user
-        # return UserCreateResponse(
-        #     id=new_user.id,
-        #     email=new_user.email,
-        #     is_active=new_user.is_active,
-        #     profile=(
-        #         UserProfileSchema.model_validate(new_profile) if new_profile else None
-        #     ),
-        # )
 
     async def create_user_profile(
         self, user_id: int, profile_data: dict

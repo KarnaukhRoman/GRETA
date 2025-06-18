@@ -23,6 +23,6 @@ admin_router.include_router(
 )
 admin_router.include_router(
     employers.router,
-    prefix=settings.api.v1_admin.students,
+    prefix=settings.api.v1_admin.employers,
     tags=["Gestion des tuteurs d’entreprise"],
 )
