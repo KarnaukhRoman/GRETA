@@ -30,7 +30,7 @@ class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     )
 
     refresh_tokens: Mapped[list["UserRefreshToken"]] = relationship(
-        "AdminRefreshToken", back_populates="admin", cascade="all, delete-orphan"
+        "UserRefreshToken", back_populates="user", cascade="all, delete-orphan"
     )
 
     @property

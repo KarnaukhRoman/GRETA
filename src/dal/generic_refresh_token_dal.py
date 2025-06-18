@@ -1,8 +1,8 @@
 # Типізація для Generic DAL
 from datetime import datetime, timedelta
-from typing import TypeVar, Generic, Type, Optional, List
+from typing import TypeVar, Generic, Type, Optional, List, Union
 
-from sqlalchemy import select, delete, and_
+from sqlalchemy import select, delete, and_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 T = TypeVar("T", bound="BaseRefreshToken")
@@ -13,9 +13,10 @@ class GenericRefreshTokenDAL(Generic[T]):
     Універсальний DAL для роботи з різними таблицями refresh токенів
     """
 
-    def __init__(self, db: AsyncSession, model_class: Type[T]):
+    def __init__(self, db: AsyncSession, model_class: Type[T], user_id_field: str = "user_id"):
         self.db = db
         self.model_class = model_class
+        self.user_id_field = user_id_field
 
     async def create(self, refresh_token: T) -> T:
         """Створює новий refresh токен"""
@@ -23,6 +24,16 @@ class GenericRefreshTokenDAL(Generic[T]):
         await self.db.commit()
         await self.db.refresh(refresh_token)
         return refresh_token
+
+    async def create_token(self, user_id: int, token_hash: str, expires_at: datetime) -> T:
+        """Створює новий токен з параметрами"""
+        token_data = {
+            self.user_id_field: user_id,
+            "token_hash": token_hash,
+            "expires_at": expires_at
+        }
+        refresh_token = self.model_class(**token_data)
+        return await self.create(refresh_token)
 
     async def get_by_hash(self, token_hash: str) -> Optional[T]:
         """Знаходить токен за хешем"""
@@ -44,7 +55,7 @@ class GenericRefreshTokenDAL(Generic[T]):
             select(self.model_class)
             .where(
                 and_(
-                    self.model_class.user_id == user_id,
+                    getattr(self.model_class, self.user_id_field) == user_id,
                     self.model_class.is_revoked == False,
                     self.model_class.expires_at > datetime.utcnow(),
                 )
@@ -57,7 +68,7 @@ class GenericRefreshTokenDAL(Generic[T]):
         """Отримує всі токени користувача (включно з відкликаними)"""
         result = await self.db.execute(
             select(self.model_class)
-            .where(self.model_class.user_id == user_id)
+            .where(getattr(self.model_class, self.user_id_field) == user_id)
             .order_by(self.model_class.created_at.desc())
         )
         return list(result.scalars().all())
@@ -85,7 +96,7 @@ class GenericRefreshTokenDAL(Generic[T]):
         """Відкликає токени користувача"""
         query = select(self.model_class).where(
             and_(
-                self.model_class.user_id == user_id,
+                getattr(self.model_class, self.user_id_field) == user_id,
                 self.model_class.is_revoked == False,
             )
         )
@@ -125,7 +136,7 @@ class GenericRefreshTokenDAL(Generic[T]):
         )
 
         if user_id:
-            query = query.where(self.model_class.user_id == user_id)
+            query = query.where(getattr(self.model_class, self.user_id_field) == user_id)
 
         result = await self.db.execute(query)
         await self.db.commit()
@@ -150,7 +161,7 @@ class GenericRefreshTokenDAL(Generic[T]):
         """Отримує статистику токенів"""
         base_query = select(self.model_class)
         if user_id:
-            base_query = base_query.where(self.model_class.user_id == user_id)
+            base_query = base_query.where(getattr(self.model_class, self.user_id_field) == user_id)
 
         # Загальна кількість
         total_result = await self.db.execute(base_query)

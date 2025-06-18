@@ -39,10 +39,10 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     ]
 
     def __getattr__(self, name):
-        """Автоматично проксує поля з student_profile"""
+        """Автоматично проксує поля з employer_profile"""
         if name in self.PROFILE_FIELDS:
-            if self.student_profile:
-                return getattr(self.student_profile, name, "")
+            if self.employer_profile:
+                return getattr(self.employer_profile, name, "")
             return ""
         raise AttributeError(
             f"'{self.__class__.__name__}' object has no attribute '{name}'"
@@ -50,14 +50,14 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
 
     @property
     def full_name(self) -> str:
-        """Повертає повне ім'я студента"""
+        """Повертає повне ім'я работодателя"""
         if self.employer_profile:
             return f"{self.first_name} {self.last_name}"  # Тепер використовуємо проксовані поля
         return ""
 
 
 class EmployerProfile(Base, IdIntPkMixin, CrUpDtMixin):
-    student_id: Mapped[int] = mapped_column(
+    employer_id: Mapped[int] = mapped_column(
         ForeignKey("employers.id", ondelete="CASCADE"), unique=True, nullable=False
     )
     first_name: Mapped[str] = mapped_column(String(50))

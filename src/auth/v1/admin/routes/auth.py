@@ -1,5 +1,5 @@
 # auth.py
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 from os import access
 from typing import Annotated
 
@@ -52,7 +52,7 @@ async def login(
     auth_service=Depends(get_auth_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    user = await AdminDAL(db).get_user_by_email(credentials.username)
+    user = await AdminDAL(db).get_by_email(credentials.username)
     if not user or not auth_service.verify_password(
         credentials.password, user.password
     ):
@@ -69,7 +69,15 @@ async def login(
         }
     )
     refresh_token = await auth_service.create_refresh_token(data={"sub": str(user.id)})
-    await AdminDAL(db).update_refresh_token(user, refresh_token)
+    
+    # Используем GenericRefreshTokenDAL для создания токена
+    admin_dal = AdminDAL(db)
+    await admin_dal.refresh_tokens.create_token(
+        user_id=user.id,
+        token_hash=refresh_token,  # В реальном приложении нужно хешировать токен
+        expires_at=datetime.now(timezone.utc) + timedelta(days=auth_service.JWT_REFRESH_DAY)
+    )
+    
     return {
         # "first_name": user.first_name,
         # "last_name": user.last_name,

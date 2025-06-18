@@ -16,10 +16,10 @@ class AdminAppService:
         self.auth_service = auth_service
 
     async def service_get_admin_by_id(self, admin_id: int):
-        existing_admin = await self.admin_dal.get_admin_by_id(admin_id)
+        existing_admin = await self.admin_dal.get_by_id(admin_id)
         if not existing_admin:
             raise HTTPException(
-                status_code=404, detail=f"Employer with id {id} not exists"
+                status_code=404, detail=f"Employer with id {admin_id} not exists"
             )
         return existing_admin
 
@@ -28,11 +28,11 @@ class AdminAppService:
 
     async def service_create_admin(self, data: AdminCreate):
         data.password = self.auth_service.get_password_hash(data.password)
-        new_admin = await self.admin_dal.create_admin(data)
+        new_admin = await self.admin_dal.create(data)
         return new_admin
 
     async def service_update_admin(self, admin_id: int, data: AdminUpdate):
-        admin = await self.admin_dal.get_admin_by_id(admin_id)
+        admin = await self.admin_dal.get_by_id(admin_id)
         if not admin:
             raise HTTPException(
                 status_code=404, detail=f"Employer with id {admin_id} not exists"
@@ -41,7 +41,7 @@ class AdminAppService:
             data.password = self.auth_service.get_password_hash(data.password)
 
         # new_data = data.model_dump()
-        return await self.admin_dal.update_admin(admin_id, data)
+        return await self.admin_dal.update(admin_id, data)
 
     async def service_delete_admin(self, admin_id: int, token_data):
         # user_data = await self.auth_service.get_user_data_from_token(token)

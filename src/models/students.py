@@ -23,7 +23,7 @@ class Student(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     )
 
     refresh_tokens: Mapped[list["StudentRefreshToken"]] = relationship(
-        "AdminRefreshToken", back_populates="admin", cascade="all, delete-orphan"
+        "StudentRefreshToken", back_populates="student", cascade="all, delete-orphan"
     )
 
     # Список полів, які треба проксувати з профілю
