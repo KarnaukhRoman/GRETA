@@ -4,6 +4,7 @@ from pydantic import field_validator, EmailStr, SecretStr, Field
 from pydantic import BaseModel, MySQLDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import load_dotenv
+from typing import Optional
 
 #
 load_dotenv()
@@ -105,46 +106,48 @@ class JWTSettings(BaseModel):
         return v
 
 
-# class Settings(BaseSettings):
-#     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/postgres"
-#     secret_key: str = "secret_key"
-#     algorithm: str = "HS256"
-#     mail_username: str = "admin"
-#     mail_password: str = "secretPassword"
-#     mail_from: EmailStr = "example@meta.ua"
-#     mail_port: str = "465"
-#     mail_server: str = "smtp.meta.ua"
-#     mail_from_name: str = "Desired Name"
-#     mail_starttls: str = "False"
-#     use_credentials: str = "True"
-#     validate_serts: str = "True"
-#     template_folder: str = "templates"
-#     redis_host: str = "localhost"
-#     redis_port: str = "6379"
-#     redis_password: str = "secretPassword"
-#     cloud_name: str = "cld_name"
-#     api_key: str = "api_key"
-#     api_secret: str = "your_api_secret"
-#
-#     model_config = ConfigDict(extra="allow", env_file = ".env", env_file_encoding = 'utf-8')
-#
-#     @field_validator("algorithm")
-#     def validate_algorithm(cls, v: str) -> str:
-#         if v not in ["HS256", "HS512"]:
-#             raise ValueError("Algorithm must be HS256 or HS512")
-#         return v
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file="../../.env",
-        case_sensitive=False,
-        env_nested_delimiter="__",
-        env_prefix="APP_GRETA__",
-    )
-    db: DBSettings
-    jwt: JWTSettings
-    run: RunConfig
-    # api: ApiPrefix
-    api: ApiConfig
+    """
+    Конфигурация приложения.
+    
+    Управляет всеми настройками приложения через переменные окружения.
+    Наследует BaseSettings для автоматической загрузки из .env файла.
+    
+    Attributes:
+        database_url: URL подключения к базе данных
+        secret_key: Секретный ключ для JWT токенов
+        algorithm: Алгоритм шифрования для JWT
+        access_token_expire_minutes: Время жизни access токена в минутах
+        refresh_token_expire_days: Время жизни refresh токена в днях
+        admin_email: Email супер-администратора
+        admin_password: Пароль супер-администратора
+        admin_first_name: Имя супер-администратора
+        admin_last_name: Фамилия супер-администратора
+    """
+    
+    # Настройки базы данных
+    database_url: str = "sqlite:///./test.db"
+    
+    # Настройки JWT токенов
+    secret_key: str = "your-secret-key-here"
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+    
+    # Настройки супер-администратора
+    admin_email: str = "admin@example.com"
+    admin_password: str = "admin123"
+    admin_first_name: str = "Super"
+    admin_last_name: str = "Admin"
+    
+    class Config:
+        """
+        Конфигурация для загрузки настроек.
+        
+        Указывает имя файла с переменными окружения.
+        """
+        env_file = ".env"
 
 
+# Создаем глобальный экземпляр настроек
 settings = Settings()

@@ -37,14 +37,44 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 
 def get_admin_dal(db: AsyncSession = Depends(db_connector.get_session)):
+    """
+    Dependency для получения AdminDAL.
+    
+    Создает и возвращает экземпляр AdminDAL с переданной сессией БД.
+    
+    Args:
+        db: Асинхронная сессия базы данных
+        
+    Returns:
+        AdminDAL: Экземпляр AdminDAL
+    """
     return AdminDAL(db)
 
 
 def get_auth_service():
+    """
+    Dependency для получения AuthService.
+    
+    Создает и возвращает экземпляр AuthService.
+    
+    Returns:
+        AuthService: Экземпляр AuthService
+    """
     return AuthService()
 
 
 def get_token_service(auth_service: AuthService = Depends(get_auth_service)):
+    """
+    Dependency для получения TokenService.
+    
+    Создает и возвращает экземпляр TokenService с переданным AuthService.
+    
+    Args:
+        auth_service: Сервис аутентификации
+        
+    Returns:
+        TokenService: Экземпляр TokenService
+    """
     return TokenService(auth_service)
 
 
@@ -52,6 +82,18 @@ def get_admin_app_service(
     admin_dal: AdminDAL = Depends(get_admin_dal),
     auth_service: AuthService = Depends(get_auth_service),
 ):
+    """
+    Dependency для получения AdminAppService.
+    
+    Создает и возвращает экземпляр AdminAppService с переданными зависимостями.
+    
+    Args:
+        admin_dal: DAL для работы с администраторами
+        auth_service: Сервис аутентификации
+        
+    Returns:
+        AdminAppService: Экземпляр AdminAppService
+    """
     return AdminAppService(admin_dal, auth_service)
 
 
@@ -63,7 +105,26 @@ async def login(
     token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    """Вход в систему с созданием access и refresh токенов"""
+    """
+    Вход в систему с созданием access и refresh токенов.
+    
+    Аутентифицирует пользователя по email и паролю, создает
+    access и refresh токены, сохраняет refresh токен в базе данных
+    с информацией об устройстве.
+    
+    Args:
+        credentials: Форма с учетными данными (email, password)
+        request: HTTP запрос для извлечения информации об устройстве
+        auth_service: Сервис аутентификации
+        token_service: Сервис для работы с токенами
+        db: Сессия базы данных
+        
+    Returns:
+        TokenModel: Модель с access и refresh токенами
+        
+    Raises:
+        HTTPException: Если учетные данные неверны
+    """
     user = await AdminDAL(db).get_by_email(credentials.username)
     if not user or not auth_service.verify_password(
         credentials.password, user.password
@@ -105,7 +166,23 @@ async def refresh_token(
     token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    """Обновление access токена через refresh токен"""
+    """
+    Обновление access токена через refresh токен.
+    
+    Валидирует refresh токен, проверяет его в базе данных,
+    получает данные пользователя и создает новый access токен.
+    
+    Args:
+        request: Запрос с refresh токеном
+        token_service: Сервис для работы с токенами
+        db: Сессия базы данных
+        
+    Returns:
+        TokenResponse: Модель с новым access токеном
+        
+    Raises:
+        HTTPException: Если refresh токен невалиден или пользователь не найден
+    """
     admin_dal = AdminDAL(db)
     
     # Валидируем refresh токен
@@ -143,7 +220,22 @@ async def logout(
     token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    """Выход из системы с отзывом токенов"""
+    """
+    Выход из системы с отзывом токенов.
+    
+    Поддерживает несколько режимов выхода:
+    - Отзыв только текущего токена
+    - Отзыв всех токенов пользователя (кроме текущего)
+    - Простое подтверждение выхода без отзыва
+    
+    Args:
+        logout_request: Запрос с параметрами выхода
+        token_service: Сервис для работы с токенами
+        db: Сессия базы данных
+        
+    Returns:
+        dict: Сообщение о результате операции
+    """
     admin_dal = AdminDAL(db)
     
     if logout_request.revoke_all and logout_request.refresh_token:
@@ -180,7 +272,20 @@ async def get_token_stats(
     token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    """Получение статистики токенов пользователя"""
+    """
+    Получение статистики токенов пользователя.
+    
+    Возвращает подробную статистику по токенам:
+    общее количество, активные, просроченные, отозванные.
+    
+    Args:
+        user_id: ID пользователя для получения статистики
+        token_service: Сервис для работы с токенами
+        db: Сессия базы данных
+        
+    Returns:
+        TokenStats: Модель со статистикой токенов
+    """
     admin_dal = AdminDAL(db)
     stats = await token_service.get_user_token_stats(
         admin_dal=admin_dal,
@@ -195,7 +300,20 @@ async def cleanup_tokens(
     token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
-    """Очистка просроченных токенов"""
+    """
+    Очистка просроченных токенов.
+    
+    Удаляет токены, у которых expires_at <= текущее время.
+    Может очищать токены конкретного пользователя или всех пользователей.
+    
+    Args:
+        user_id: ID пользователя для очистки (None для всех пользователей)
+        token_service: Сервис для работы с токенами
+        db: Сессия базы данных
+        
+    Returns:
+        dict: Сообщение с количеством удаленных токенов
+    """
     admin_dal = AdminDAL(db)
     cleaned_count = await token_service.cleanup_expired_tokens(
         admin_dal=admin_dal,

@@ -1,25 +1,32 @@
 # https://github.com/mahenzon/ri-sdk-python-wrapper/blob/master/ri_sdk_codegen/utils/case_converter.py
 
-def camel_case_to_snake_case(input_str: str) -> str:
+import re
+
+
+def camel_case_to_snake_case(name: str) -> str:
     """
-    >>> camel_case_to_snake_case("SomeSDK")
-    'some_sdk'
-    >>> camel_case_to_snake_case("RServoDrive")
-    'r_servo_drive'
-    >>> camel_case_to_snake_case("SDKDemo")
-    'sdk_demo'
+    Конвертирует строку из camelCase в snake_case.
+    
+    Преобразует строки вида "camelCase" в "camel_case".
+    Используется для автоматического преобразования имен полей
+    между JavaScript/Python и SQL стилями именования.
+    
+    Args:
+        name: Строка в camelCase формате
+        
+    Returns:
+        str: Строка в snake_case формате
+        
+    Examples:
+        >>> camel_case_to_snake_case("firstName")
+        'first_name'
+        >>> camel_case_to_snake_case("userID")
+        'user_id'
+        >>> camel_case_to_snake_case("createdAt")
+        'created_at'
     """
-    chars = []
-    for c_idx, char in enumerate(input_str):
-        if c_idx and char.isupper():
-            nxt_idx = c_idx + 1
-            # idea of the flag is to separate abbreviations
-            # as new words, show them in lower case
-            flag = nxt_idx >= len(input_str) or input_str[nxt_idx].isupper()
-            prev_char = input_str[c_idx - 1]
-            if prev_char.isupper() and flag:
-                pass
-            else:
-                chars.append("_")
-        chars.append(char.lower())
-    return "".join(chars)
+    # Используем регулярное выражение для поиска заглавных букв
+    # и добавления подчеркивания перед ними
+    s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
+    # Обрабатываем случаи с аббревиатурами (например, ID, URL)
+    return re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1).lower()

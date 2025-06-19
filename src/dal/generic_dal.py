@@ -12,8 +12,19 @@ U = TypeVar('U', bound=BaseModel)  # Схема обновления
 
 class GenericDAL(Generic[T, P, C, U]):
     """
-    Generic DAL для работы с моделями, имеющими профили
+    Универсальный Data Access Layer для работы с моделями, имеющими профили.
+    
+    Предоставляет базовый CRUD функционал для моделей с профилями.
+    Использует дженерики для типобезопасности и может работать с любыми
+    моделями, которые имеют связанные профили.
+    
+    Attributes:
+        db: Асинхронная сессия базы данных
+        model_class: Класс основной модели
+        profile_class: Класс профиля модели
+        profile_relation_name: Имя связи с профилем
     """
+    
     def __init__(
         self, 
         db: AsyncSession, 
@@ -21,25 +32,64 @@ class GenericDAL(Generic[T, P, C, U]):
         profile_class: Type[P],
         profile_relation_name: str
     ):
+        """
+        Инициализирует GenericDAL.
+        
+        Args:
+            db: Асинхронная сессия базы данных
+            model_class: Класс основной модели
+            profile_class: Класс профиля модели
+            profile_relation_name: Имя связи с профилем
+        """
         self.db = db
         self.model_class = model_class
         self.profile_class = profile_class
         self.profile_relation_name = profile_relation_name
 
     async def get_by_id(self, id: int) -> Optional[T]:
-        """Получить запись по ID"""
+        """
+        Получает запись по ID.
+        
+        Args:
+            id: ID записи для поиска
+            
+        Returns:
+            T: Объект модели или None если не найден
+        """
         stmt = select(self.model_class).where(self.model_class.id == id)
         result = await self.db.execute(stmt)
         return result.unique().scalar_one_or_none()
 
     async def get_by_email(self, email: str) -> Optional[T]:
-        """Получить запись по email"""
+        """
+        Получает запись по email адресу.
+        
+        Args:
+            email: Email адрес для поиска
+            
+        Returns:
+            T: Объект модели или None если не найден
+        """
         stmt = select(self.model_class).where(self.model_class.email == email)
         result = await self.db.execute(stmt)
         return result.unique().scalar_one_or_none()
 
     async def check_email_exists(self, email: str, exclude_id: int = None) -> bool:
-        """Проверить существование email"""
+        """
+        Проверяет существование email адреса в системе.
+        
+        Полезно при создании/обновлении записей для проверки
+        уникальности email. Позволяет исключить текущую запись
+        при обновлении данных.
+        
+        Args:
+            email: Email адрес для проверки
+            exclude_id: ID записи, которая исключается из проверки
+                        (используется при обновлении данных)
+                        
+        Returns:
+            bool: True если email существует, False если нет
+        """
         stmt = select(self.model_class).where(self.model_class.email == email)
         if exclude_id:
             stmt = stmt.where(self.model_class.id != exclude_id)
@@ -47,7 +97,18 @@ class GenericDAL(Generic[T, P, C, U]):
         return result.unique().scalar_one_or_none() is not None
 
     async def get_with_profile(self, id: int) -> Optional[T]:
-        """Получить запись с профилем"""
+        """
+        Получает запись вместе с профилем.
+        
+        Загружает основную модель и связанный с ней профиль
+        в одном запросе для оптимизации.
+        
+        Args:
+            id: ID записи
+            
+        Returns:
+            T: Объект модели с загруженным профилем или None
+        """
         stmt = (
             select(self.model_class)
             .where(self.model_class.id == id)
@@ -57,7 +118,18 @@ class GenericDAL(Generic[T, P, C, U]):
         return result.unique().scalars().first()
 
     async def get_all(self, status: Optional[str] = None) -> List[T]:
-        """Получить все записи"""
+        """
+        Получает список всех записей с фильтрацией по статусу.
+        
+        Загружает записи вместе с их профилями и может
+        фильтровать по статусу активности.
+        
+        Args:
+            status: Статус для фильтрации ("active", "inactive" или None для всех)
+                   
+        Returns:
+            List[T]: Список объектов модели с загруженными профилями
+        """
         stmt = select(self.model_class).options(
             selectinload(getattr(self.model_class, self.profile_relation_name))
         )
@@ -71,7 +143,20 @@ class GenericDAL(Generic[T, P, C, U]):
         return result.unique().scalars().all()
 
     async def create(self, data: C) -> T:
-        """Создать новую запись с профилем"""
+        """
+        Создает новую запись с профилем.
+        
+        Создает основную модель и связанный с ней профиль
+        в одной транзакции. Поддерживает создание как с профилем,
+        так и без него.
+        
+        Args:
+            data: Pydantic модель с данными для создания
+                  (может содержать поле profile)
+                  
+        Returns:
+            T: Созданный объект модели с профилем (если был создан)
+        """
         model_dict = data.model_dump(exclude={"profile"})
         new_model = self.model_class(**model_dict)
 
@@ -90,7 +175,19 @@ class GenericDAL(Generic[T, P, C, U]):
         return new_model
 
     async def update(self, id: int, data: U) -> Optional[T]:
-        """Обновить запись"""
+        """
+        Обновляет запись по ID.
+        
+        Обновляет только те поля, которые переданы в схеме
+        (исключая unset поля).
+        
+        Args:
+            id: ID записи для обновления
+            data: Pydantic модель с данными для обновления
+            
+        Returns:
+            T: Обновленный объект модели или None если не найден
+        """
         stmt = (
             update(self.model_class)
             .where(self.model_class.id == id)
@@ -105,7 +202,16 @@ class GenericDAL(Generic[T, P, C, U]):
         return await self.get_by_id(id)
 
     async def update_profile(self, id: int, data: Dict[str, Any]) -> None:
-        """Обновить профиль"""
+        """
+        Обновляет профиль записи.
+        
+        Если профиль существует - обновляет его.
+        Если профиля нет - создает новый.
+        
+        Args:
+            id: ID основной записи
+            data: Словарь с данными для обновления профиля
+        """
         stmt = (
             update(self.profile_class)
             .where(getattr(self.profile_class, f"{self.model_class.__name__.lower()}_id") == id)
@@ -122,7 +228,19 @@ class GenericDAL(Generic[T, P, C, U]):
         await self.db.commit()
 
     async def update_status(self, id: int, status: bool) -> Optional[T]:
-        """Обновить статус"""
+        """
+        Обновляет статус активности записи.
+        
+        Args:
+            id: ID записи для обновления
+            status: Новый статус активности (True/False)
+            
+        Returns:
+            T: Обновленный объект модели или None если не найден
+            
+        Raises:
+            ValueError: Если запись не найдена или произошла ошибка
+        """
         try:
             stmt = (
                 update(self.model_class)
@@ -142,7 +260,18 @@ class GenericDAL(Generic[T, P, C, U]):
             raise ValueError(f"Ошибка при обновлении статуса: {str(e)}")
 
     async def delete(self, id: int) -> bool:
-        """Удалить запись"""
+        """
+        Удаляет запись из базы данных.
+        
+        Выполняет физическое удаление записи и всех связанных данных
+        (включая профиль, если настроено каскадное удаление).
+        
+        Args:
+            id: ID записи для удаления
+            
+        Returns:
+            bool: True если запись была удалена, False если не найдена
+        """
         result = await self.db.execute(
             delete(self.model_class).where(self.model_class.id == id)
         )
@@ -150,7 +279,18 @@ class GenericDAL(Generic[T, P, C, U]):
         return result.rowcount > 0
 
     async def soft_delete(self, id: int) -> bool:
-        """Мягкое удаление"""
+        """
+        Выполняет мягкое удаление записи.
+        
+        Вместо физического удаления устанавливает статус is_active = False.
+        Запись остается в базе данных, но считается неактивной.
+        
+        Args:
+            id: ID записи для мягкого удаления
+            
+        Returns:
+            bool: True если статус был изменен, False если запись не найдена
+        """
         result = await self.db.execute(
             update(self.model_class)
             .where(self.model_class.id == id)

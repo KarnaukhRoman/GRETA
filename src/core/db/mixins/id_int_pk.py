@@ -1,6 +1,21 @@
-from sqlalchemy.orm import Mapped
-from sqlalchemy.orm import mapped_column
+from sqlalchemy import Integer
+from sqlalchemy.orm import Mapped, mapped_column
 
 
 class IdIntPkMixin:
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    """
+    Миксин для добавления целочисленного первичного ключа.
+    
+    Предоставляет стандартное поле id типа Integer с автоинкрементом
+    и первичным ключом для всех моделей, которые его используют.
+    
+    Attributes:
+        id: Целочисленный первичный ключ с автоинкрементом
+    """
+    
+    id: Mapped[int] = mapped_column(
+        Integer, 
+        primary_key=True, 
+        autoincrement=True,
+        comment="Unique record identifier"
+    )

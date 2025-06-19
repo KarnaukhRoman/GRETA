@@ -4,27 +4,73 @@ from sqlalchemy import select
 from models.admins import Admin
 from core.db.db_connector import db_connector
 from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+from core.config.config import settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-db = db_connector
-async def init_admin():
-    async with db.get_session() as session:
-        # Перевіряємо, чи є вже користувачі
-        result = await session.execute(select(Admin))
-        if result.scalars().first():
-            print("🛑 Користувачі вже існують. Створення адміністратора недоступне.")
-            return
-
-        email = "super_admin@greta.com".strip()
-        password = getpass("Введіть пароль: ").strip()
-
-        # Створення користувача
-        hashed_password = pwd_context.hash(password)
-        user_super_admin = Admin(email=email, password=hashed_password, is_super_admin=True)
-        session.add(user_super_admin)
-        await session.flush()  # потрібен для user.id
-
-        print(f"✅ Адміністратор {email} успішно створений.")
+async def create_super_admin():
+    """
+    Создает супер-администратора при первом запуске приложения.
+    
+    Проверяет существование супер-администратора в базе данных.
+    Если супер-администратор не существует, создает его с данными
+    из конфигурации приложения.
+    
+    Данные супер-администратора берутся из переменных окружения:
+    - admin_email: Email супер-администратора
+    - admin_password: Пароль супер-администратора
+    - admin_first_name: Имя супер-администратора
+    - admin_last_name: Фамилия супер-администратора
+    
+    Returns:
+        Admin: Созданный супер-администратор или None если уже существует
+    """
+    # Создаем контекст для хеширования паролей
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    
+    # Получаем сессию базы данных
+    db = db_connector.get_session()
+    
+    try:
+        # Проверяем, существует ли уже супер-администратор
+        existing_admin = db.query(Admin).filter(
+            Admin.email == settings.admin_email
+        ).first()
+        
+        if existing_admin:
+            print(f"Супер-администратор с email {settings.admin_email} уже существует")
+            return existing_admin
+        
+        # Хешируем пароль супер-администратора
+        hashed_password = pwd_context.hash(settings.admin_password)
+        
+        # Создаем нового супер-администратора
+        super_admin = Admin(
+            first_name=settings.admin_first_name,
+            last_name=settings.admin_last_name,
+            email=settings.admin_email,
+            password=hashed_password,
+            is_super_admin=True,
+            is_active=True
+        )
+        
+        # Добавляем в базу данных
+        db.add(super_admin)
+        db.commit()
+        db.refresh(super_admin)
+        
+        print(f"Создан супер-администратор: {settings.admin_first_name} {settings.admin_last_name}")
+        print(f"Email: {settings.admin_email}")
+        print("Пароль: (указан в конфигурации)")
+        
+        return super_admin
+        
+    except Exception as e:
+        print(f"Ошибка при создании супер-администратора: {e}")
+        db.rollback()
+        return None
+        
+    finally:
+        db.close()
 
 if __name__ == "__main__":
-    asyncio.run(init_admin())
+    asyncio.run(create_super_admin())

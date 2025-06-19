@@ -21,6 +21,14 @@ from models import Admin
 from src.auth.v1.admin.schemas.admin_schema import AdminCreate, AdminOut
 from auth.v1.admin.services.admin_service import AdminAppService
 from core.db import db_connector
+from auth.v1.admin.depends.admin_depends import (
+    get_admin_service, 
+    get_current_admin, 
+    get_current_super_admin
+)
+from auth.v1.admin.schemas.admin_schema import (
+    AdminResponse
+)
 
 router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=settings.api.v1_admin.auth + "/login")
@@ -84,14 +92,37 @@ async def get_user(id: int, admin_app_service=Depends(get_admin_app_service)):
 
 
 # Create new admin
-@router.post("/", response_model=AdminOut)
+@router.post("/", response_model=AdminResponse, status_code=status.HTTP_201_CREATED)
 async def create_admin(
-    data_admin: AdminCreate,
-    admin_app_service: AdminAppService = Depends(get_admin_app_service),
+    admin_data: AdminCreate,
+    admin_service=Depends(get_admin_service),
+    current_admin: Admin = Depends(get_current_super_admin)
 ):
-    new_admin = await admin_app_service.service_create_admin(data_admin)
-    return new_admin
-    # return {"message": "Admin created"}
+    """
+    Создает нового администратора.
+    
+    Доступно только супер-администраторам. Создает нового администратора
+    с хешированным паролем и возвращает его данные.
+    
+    Args:
+        admin_data: Данные для создания администратора
+        admin_service: Сервис для работы с администраторами
+        current_admin: Текущий супер-администратор
+        
+    Returns:
+        AdminResponse: Созданный администратор
+        
+    Raises:
+        HTTPException: Если администратор с таким email уже существует
+    """
+    try:
+        admin = admin_service.create_admin(admin_data)
+        return admin
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
 
 # Edit admin information
@@ -121,3 +152,123 @@ async def delete_admin(
 
     # return deleted_admin
     return deleted_admin
+
+
+@router.get("/", response_model=List[AdminResponse])
+async def get_admins(
+    skip: int = 0,
+    limit: int = 100,
+    admin_service=Depends(get_admin_service),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    Получает список всех администраторов с пагинацией.
+    
+    Доступно всем аутентифицированным администраторам.
+    Возвращает список администраторов с поддержкой пагинации.
+    
+    Args:
+        skip: Количество записей для пропуска
+        limit: Максимальное количество записей
+        admin_service: Сервис для работы с администраторами
+        current_admin: Текущий аутентифицированный администратор
+        
+    Returns:
+        List[AdminResponse]: Список администраторов
+    """
+    admins = admin_service.get_all_admins(skip=skip, limit=limit)
+    return admins
+
+
+@router.get("/{admin_id}", response_model=AdminResponse)
+async def get_admin(
+    admin_id: int,
+    admin_service=Depends(get_admin_service),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    Получает администратора по ID.
+    
+    Доступно всем аутентифицированным администраторам.
+    Возвращает данные конкретного администратора.
+    
+    Args:
+        admin_id: ID администратора
+        admin_service: Сервис для работы с администраторами
+        current_admin: Текущий аутентифицированный администратор
+        
+    Returns:
+        AdminResponse: Данные администратора
+        
+    Raises:
+        HTTPException: Если администратор не найден
+    """
+    admin = admin_service.get_admin_by_id(admin_id)
+    if not admin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Администратор не найден"
+        )
+    return admin
+
+
+@router.put("/{admin_id}", response_model=AdminResponse)
+async def update_admin(
+    admin_id: int,
+    admin_data: AdminUpdate,
+    admin_service=Depends(get_admin_service),
+    current_admin: Admin = Depends(get_current_admin)
+):
+    """
+    Обновляет данные администратора.
+    
+    Доступно всем аутентифицированным администраторам.
+    Обновляет данные администратора, включая пароль если он передан.
+    
+    Args:
+        admin_id: ID администратора для обновления
+        admin_data: Новые данные администратора
+        admin_service: Сервис для работы с администраторами
+        current_admin: Текущий аутентифицированный администратор
+        
+    Returns:
+        AdminResponse: Обновленный администратор
+        
+    Raises:
+        HTTPException: Если администратор не найден
+    """
+    admin = admin_service.update_admin(admin_id, admin_data)
+    if not admin:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Администратор не найден"
+        )
+    return admin
+
+
+@router.delete("/{admin_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_admin(
+    admin_id: int,
+    admin_service=Depends(get_admin_service),
+    current_admin: Admin = Depends(get_current_super_admin)
+):
+    """
+    Удаляет администратора по ID.
+    
+    Доступно только супер-администраторам. Удаляет администратора
+    и все связанные с ним данные.
+    
+    Args:
+        admin_id: ID администратора для удаления
+        admin_service: Сервис для работы с администраторами
+        current_admin: Текущий супер-администратор
+        
+    Raises:
+        HTTPException: Если администратор не найден
+    """
+    success = admin_service.delete_admin(admin_id)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Администратор не найден"
+        )
