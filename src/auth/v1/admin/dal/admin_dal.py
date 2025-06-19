@@ -56,14 +56,3 @@ class AdminDAL(GenericDAL[Admin, None, AdminCreate, AdminUpdate]):
 
         result = await self.db.execute(stmt)
         return result.unique().scalars().all()
-
-    async def update_refresh_token(self, admin_id: int, token_hash: str, expires_at):
-        """Обновить refresh токен для админа"""
-        new_token = AdminRefreshToken(
-            admin_id=admin_id,
-            token_hash=token_hash,
-            expires_at=expires_at,
-        )
-        self.db.add(new_token)
-        await self.db.commit()
-        return new_token

@@ -1,5 +1,4 @@
-from datetime import datetime
-from time import timezone
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import String, DateTime, Boolean, Text, TIMESTAMP, func
@@ -25,7 +24,10 @@ class BaseRefreshToken(Base, IdIntPkMixin):
 
     def is_valid(self) -> bool:
         """Перевіряє чи токен валідний"""
-        return not self.is_revoked and self.expires_at > datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        # Приводим expires_at к UTC если он naive
+        expires_utc = self.expires_at.replace(tzinfo=timezone.utc) if self.expires_at.tzinfo is None else self.expires_at
+        return not self.is_revoked and expires_utc > now
 
     def revoke(self, reason: str = "manual"):
         """Відкликає токен"""

@@ -1,9 +1,9 @@
 # auth.py
 from datetime import timedelta, datetime, timezone
 from os import access
-from typing import Annotated
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, HTTPException, Security
+from fastapi import APIRouter, HTTPException, Security, Request
 from fastapi import Depends
 from fastapi.security import (
     OAuth2PasswordRequestForm,
@@ -16,13 +16,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.v1.admin.dal.admin_dal import AdminDAL
 from auth.v1.admin.services.admin_service import AdminAppService
-
-# from auth.v1.admin.services.admin_services import AdminService
 from auth.v1.admin.services.auth_services import AuthService
+from auth.v1.admin.services.token_service import TokenService
 from core.config import settings
 from core.db import db_connector
 from models import Admin
-from schemas.auth import LoginСredentials, TokenModel, TokenResponse
+from schemas.auth import (
+    LoginСredentials, 
+    TokenModel, 
+    TokenResponse, 
+    RefreshTokenRequest,
+    LogoutRequest,
+    TokenStats
+)
 
 router = APIRouter()
 
@@ -38,6 +44,10 @@ def get_auth_service():
     return AuthService()
 
 
+def get_token_service(auth_service: AuthService = Depends(get_auth_service)):
+    return TokenService(auth_service)
+
+
 def get_admin_app_service(
     admin_dal: AdminDAL = Depends(get_admin_dal),
     auth_service: AuthService = Depends(get_auth_service),
@@ -47,11 +57,13 @@ def get_admin_app_service(
 
 @router.post("/login", response_model=TokenModel)
 async def login(
-    # credentials: LoginСredentials,
     credentials: Annotated[OAuth2PasswordRequestForm, Depends()],
-    auth_service=Depends(get_auth_service),
+    request: Request,
+    auth_service: AuthService = Depends(get_auth_service),
+    token_service: TokenService = Depends(get_token_service),
     db: AsyncSession = Depends(db_connector.get_session),
 ):
+    """Вход в систему с созданием access и refresh токенов"""
     user = await AdminDAL(db).get_by_email(credentials.username)
     if not user or not auth_service.verify_password(
         credentials.password, user.password
@@ -61,6 +73,8 @@ async def login(
             detail="Invalid authentication credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    
+    # Создаем токены
     access_token = await auth_service.create_access_token(
         data={
             "sub": str(user.id),
@@ -70,59 +84,124 @@ async def login(
     )
     refresh_token = await auth_service.create_refresh_token(data={"sub": str(user.id)})
     
-    # Используем GenericRefreshTokenDAL для создания токена
-    admin_dal = AdminDAL(db)
-    await admin_dal.refresh_tokens.create_token(
+    # Сохраняем refresh токен в БД
+    await token_service.create_refresh_token_record(
+        admin_dal=AdminDAL(db),
         user_id=user.id,
-        token_hash=refresh_token,  # В реальном приложении нужно хешировать токен
-        expires_at=datetime.now(timezone.utc) + timedelta(days=auth_service.JWT_REFRESH_DAY)
+        refresh_token=refresh_token,
+        request=request
     )
     
     return {
-        # "first_name": user.first_name,
-        # "last_name": user.last_name,
-        # "is_super_admin": user.is_super_admin,
-        # "email": user.email
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
     }
 
 
-# todo Renewing an expired token
-@router.post("/refresh")
+@router.post("/refresh", response_model=TokenResponse)
 async def refresh_token(
-    request: TokenResponse,
-    admin_app_service: AdminAppService = Depends(get_admin_app_service),
+    request: RefreshTokenRequest,
+    token_service: TokenService = Depends(get_token_service),
+    db: AsyncSession = Depends(db_connector.get_session),
 ):
-
-    return {"access_token": "new_token"}
+    """Обновление access токена через refresh токен"""
+    admin_dal = AdminDAL(db)
+    
+    # Валидируем refresh токен
+    token_data = await token_service.validate_refresh_token(
+        admin_dal=admin_dal,
+        refresh_token=request.refresh_token
+    )
+    
+    # Получаем пользователя
+    user = await admin_dal.get_by_id(token_data["user_id"])
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+    
+    # Создаем новый access токен
+    new_access_token = await token_service.auth_service.create_access_token(
+        data={
+            "sub": str(user.id),
+            "email": user.email,
+            "is_super_admin": user.is_super_admin,
+        }
+    )
+    
+    return {
+        "access_token": new_access_token,
+        "token_type": "bearer",
+    }
 
 
 @router.post("/logout")
-async def logout():
-    return {"message": "Logged out"}
+async def logout(
+    logout_request: LogoutRequest,
+    token_service: TokenService = Depends(get_token_service),
+    db: AsyncSession = Depends(db_connector.get_session),
+):
+    """Выход из системы с отзывом токенов"""
+    admin_dal = AdminDAL(db)
+    
+    if logout_request.revoke_all and logout_request.refresh_token:
+        # Отзываем все токены пользователя, кроме текущего
+        token_hash = token_service.hash_token(logout_request.refresh_token)
+        revoked_count = await token_service.revoke_all_user_tokens(
+            admin_dal=admin_dal,
+            user_id=1,  # TODO: получить из токена
+            exclude_token_hash=token_hash,
+            reason="logout_all"
+        )
+        return {
+            "message": f"Logged out. {revoked_count} other sessions revoked."
+        }
+    
+    elif logout_request.refresh_token:
+        # Отзываем только текущий токен
+        revoked = await token_service.revoke_refresh_token(
+            admin_dal=admin_dal,
+            refresh_token=logout_request.refresh_token,
+            reason="logout"
+        )
+        return {
+            "message": "Logged out successfully" if revoked else "Token not found"
+        }
+    
+    else:
+        return {"message": "No action taken"}
 
 
-# @router.get("/me")
-# async def get_current_admin(
-#     token: Annotated[str, Depends(oauth2_scheme)],
-#     db: AsyncSession = Depends(db_connector.get_session),
-# ):
-#     auth_service = AuthService()
-#     user_data = await auth_service.get_user_data_from_token(token)
-#     user = await AdminDAL(db).get_user_by_id(int(user_data.id))
-#     if not user:
-#         raise HTTPException(
-#             status_code=401,
-#             detail="Invalid authentication credentials",
-#             headers={"WWW-Authenticate": "Bearer"},
-#         )
-#     return {
-#         "first_name": user.first_name,
-#         "last_name": user.last_name,
-#         "is_super_admin": user.is_super_admin,
-#         "email": user.email,
-#         "token": token,
-#         "user": user_data,
-#     }
+@router.get("/tokens/stats", response_model=TokenStats)
+async def get_token_stats(
+    user_id: int,
+    token_service: TokenService = Depends(get_token_service),
+    db: AsyncSession = Depends(db_connector.get_session),
+):
+    """Получение статистики токенов пользователя"""
+    admin_dal = AdminDAL(db)
+    stats = await token_service.get_user_token_stats(
+        admin_dal=admin_dal,
+        user_id=user_id
+    )
+    return TokenStats(**stats)
+
+
+@router.delete("/tokens/cleanup")
+async def cleanup_tokens(
+    user_id: Optional[int] = None,
+    token_service: TokenService = Depends(get_token_service),
+    db: AsyncSession = Depends(db_connector.get_session),
+):
+    """Очистка просроченных токенов"""
+    admin_dal = AdminDAL(db)
+    cleaned_count = await token_service.cleanup_expired_tokens(
+        admin_dal=admin_dal,
+        user_id=user_id
+    )
+    return {
+        "message": f"Cleaned up {cleaned_count} expired tokens",
+        "cleaned_count": cleaned_count
+    }
