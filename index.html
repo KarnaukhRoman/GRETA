@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/9.10.2/jsoneditor.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/9.10.2/jsoneditor.min.js"></script>
+    <title>JSON API Explorer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .main-container {
+            display: flex;
+            gap: 20px;
+        }
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 300px;
+        }
+        .panel {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .query-form {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .button {
+            padding: 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: center;
+            font-weight: bold;
+        }
+        .button:hover {
+            background: #45a049;
+        }
+        .button.secondary {
+            background: #2196F3;
+        }
+        .button.secondary:hover {
+            background: #0b7dda;
+        }
+        input, select {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .editor-container {
+            flex-grow: 1;
+        }
+        #jsoneditor {
+            width: 100%;
+            height: 800px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .form-row {
+            display: flex;
+            gap: 10px;
+        }
+        .form-row input {
+            flex-grow: 1;
+        }
+        h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .logout-btn {
+            background: #f44336;
+        }
+        .logout-btn:hover {
+            background: #d32f2f;
+        }
+        .token-info {
+            font-size: 12px;
+            color: #666;
+            margin-top: 10px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="panel">
+                <h3>Login</h3>
+                <div class="login-form" id="loginForm">
+                    <input type="text" id="username" placeholder="Username (email)">
+                    <input type="password" id="password" placeholder="Password">
+                    <input type="text" id="client_id" placeholder="Client ID" value="string">
+                    <input type="text" id="client_secret" placeholder="Client Secret" value="string">
+                    <button class="button" onclick="login()">Login</button>
+                </div>
+                <div id="logoutPanel" style="display: none;">
+                    <p>Logged in successfully</p>
+                    <div class="token-info">
+                        <strong>Access Token:</strong> <span id="accessTokenShort"></span><br>
+                        <strong>Refresh Token:</strong> <span id="refreshTokenShort"></span>
+                    </div>
+                    <button class="button logout-btn" onclick="logout()">Logout</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>API Queries</h3>
+                <div class="query-form">
+                    <select id="queryType">
+                        <option value="status">By Status</option>
+                        <option value="role">By Role</option>
+                        <option value="custom">Custom Query</option>
+                    </select>
+                    
+                    <div id="statusFields">
+                        <select id="status">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="banned">Banned</option>
+                        </select>
+                    </div>
+                    
+                    <div id="roleFields" style="display: none;">
+                        <select id="role">
+                            <option value="admin">Admin</option>
+                            <option value="user">User</option>
+                            <option value="moderator">Moderator</option>
+                        </select>
+                    </div>
+                    
+                    <div id="customFields" style="display: none;">
+                        <input type="text" id="customQuery" placeholder="Enter your query (e.g., name=John)">
+                    </div>
+                    
+                    <button class="button secondary" onclick="executeQuery()">Execute Query</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Quick Actions</h3>
+                <button class="button secondary" onclick="setJSON('http://localhost:8000/api/v1/admin/users/?status=active')">Active Users</button>
+                <button class="button secondary" onclick="setJSON('http://localhost:8000/api/v1/admin/users/?status=inactive')">Inactive Users</button>
+                <button class="button secondary" onclick="setJSON('http://localhost:8000/api/v1/admin/users/?status=banned')">Banned Users</button>
+                <button class="button secondary" onclick="setJSON('http://localhost:8000/api/v1/admin/users/?role=admin')">Admin Users</button>
+                <button class="button secondary" onclick="setJSON('http://localhost:8000/api/v1/admin/users/?role=user')">Regular Users</button>
+            </div>
+        </div>
+        
+        <div class="editor-container">
+            <div id="jsoneditor"></div>
+        </div>
+    </div>
+
+    <script>
+        var container = document.getElementById("jsoneditor");
+        var editor = new JSONEditor(container);
+        
+        // Track login status
+        var isLoggedIn = false;
+        var authToken = null;
+        var refreshToken = null;
+        var tokenExpiration = null;
+
+        // Show/hide query fields based on selection
+        document.getElementById('queryType').addEventListener('change', function() {
+            document.getElementById('statusFields').style.display = 'none';
+            document.getElementById('roleFields').style.display = 'none';
+            document.getElementById('customFields').style.display = 'none';
+            
+            if (this.value === 'status') {
+                document.getElementById('statusFields').style.display = 'block';
+            } else if (this.value === 'role') {
+                document.getElementById('roleFields').style.display = 'block';
+            } else if (this.value === 'custom') {
+                document.getElementById('customFields').style.display = 'block';
+            }
+        });
+
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const client_id = document.getElementById('client_id').value;
+            const client_secret = document.getElementById('client_secret').value;
+            
+            if (!username || !password) {
+                alert('Please enter both username and password');
+                return;
+            }
+            
+            try {
+                const formData = new URLSearchParams();
+                formData.append('grant_type', 'password');
+                formData.append('username', username);
+                formData.append('password', password);
+                formData.append('scope', '');
+                formData.append('client_id', client_id);
+                formData.append('client_secret', client_secret);
+                
+                const response = await fetch('http://localhost:8000/api/v1/admin/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Login failed');
+                }
+                
+                const data = await response.json();
+                authToken = data.access_token;
+                refreshToken = data.refresh_token;
+                
+                // Parse token expiration from JWT (assuming it's a JWT)
+                try {
+                    const payload = JSON.parse(atob(authToken.split('.')[1]));
+                    tokenExpiration = payload.exp * 1000; // convert to milliseconds
+                } catch (e) {
+                    console.warn('Failed to parse token expiration', e);
+                    tokenExpiration = Date.now() + 3600000; // default 1 hour if can't parse
+                }
+                
+                isLoggedIn = true;
+                
+                // Update UI
+                document.getElementById('loginForm').style.display = 'none';
+                document.getElementById('logoutPanel').style.display = 'block';
+                document.getElementById('accessTokenShort').textContent = authToken.substring(0, 10) + '...';
+                document.getElementById('refreshTokenShort').textContent = refreshToken.substring(0, 10) + '...';
+                
+                // Load default data after login
+                setJSON('http://localhost:8000/api/v1/admin/users/?status=active');
+            } catch (error) {
+                console.error('Login failed:', error);
+                alert('Login failed: ' + error.message);
+            }
+        }
+
+        async function refreshAccessToken() {
+            if (!refreshToken) {
+                logout();
+                throw new Error('No refresh token available');
+            }
+            
+            try {
+                const formData = new URLSearchParams();
+                formData.append('grant_type', 'refresh_token');
+                formData.append('refresh_token', refreshToken);
+                formData.append('client_id', document.getElementById('client_id').value || 'string');
+                formData.append('client_secret', document.getElementById('client_secret').value || 'string');
+                
+                const response = await fetch('http://localhost:8000/api/v1/admin/auth/refresh', {
+                    method: 'POST',
+                    headers: {
+                        'accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to refresh token');
+                }
+                
+                const data = await response.json();
+                authToken = data.access_token;
+                refreshToken = data.refresh_token || refreshToken; // keep old refresh token if new one not provided
+                
+                try {
+                    const payload = JSON.parse(atob(authToken.split('.')[1]));
+                    tokenExpiration = payload.exp * 1000;
+                } catch (e) {
+                    console.warn('Failed to parse new token expiration', e);
+                    tokenExpiration = Date.now() + 3600000;
+                }
+                
+                console.log('Token refreshed successfully');
+                return true;
+            } catch (error) {
+                console.error('Token refresh failed:', error);
+                logout();
+                alert('Session expired. Please login again.');
+                return false;
+            }
+        }
+
+        function logout() {
+            isLoggedIn = false;
+            authToken = null;
+            refreshToken = null;
+            tokenExpiration = null;
+            document.getElementById('loginForm').style.display = 'flex';
+            document.getElementById('logoutPanel').style.display = 'none';
+            editor.set({ message: "Please login to view data" });
+        }
+
+        async function setJSON(url) {
+            if (!isLoggedIn) {
+                alert('Please login first');
+                return;
+            }
+            
+            // Check if token is expired or about to expire (within 1 minute)
+            if (tokenExpiration && Date.now() > tokenExpiration - 60000) {
+                console.log('Token expired or about to expire, refreshing...');
+                const refreshed = await refreshAccessToken();
+                if (!refreshed) return;
+            }
+            
+            try {
+                const headers = {
+                    'Authorization': `Bearer ${authToken}`,
+                    'accept': 'application/json'
+                };
+                
+                const response = await fetch(url, { headers });
+                
+                if (response.status === 401) {
+                    // Token might be expired, try to refresh once
+                    const refreshed = await refreshAccessToken();
+                    if (!refreshed) return;
+                    
+                    // Retry with new token
+                    headers.Authorization = `Bearer ${authToken}`;
+                    const retryResponse = await fetch(url, { headers });
+                    
+                    if (!retryResponse.ok) {
+                        throw new Error(`HTTP error! status: ${retryResponse.status}`);
+                    }
+                    
+                    const retryData = await retryResponse.json();
+                    editor.set(retryData);
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                editor.set(data);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                editor.set({ 
+                    error: "Failed to fetch data", 
+                    details: error.message,
+                    url: url
+                });
+            }
+        }
+
+        function executeQuery() {
+            if (!isLoggedIn) {
+                alert('Please login first');
+                return;
+            }
+            
+            const queryType = document.getElementById('queryType').value;
+            let url = 'http://localhost:8000/api/v1/admin/users/?';
+            
+            if (queryType === 'status') {
+                const status = document.getElementById('status').value;
+                url += `status=${status}`;
+            } else if (queryType === 'role') {
+                const role = document.getElementById('role').value;
+                url += `role=${role}`;
+            } else if (queryType === 'custom') {
+                const customQuery = document.getElementById('customQuery').value;
+                url += customQuery;
+            }
+            
+            setJSON(url);
+        }
+
+        // Load empty editor on startup
+        document.addEventListener("DOMContentLoaded", function() {
+            editor.set({ message: "Please login to view data" });
+        });
+    </script>
+</body>
+</html>

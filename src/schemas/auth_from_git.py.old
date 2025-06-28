@@ -1,0 +1,136 @@
+from datetime import datetime, timedelta
+from typing import Optional
+
+from dotenv import load_dotenv
+from fastapi import Depends, HTTPException, status
+from passlib.context import CryptContext
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.db.db_connector import db_connector
+from models import Admin
+from core.config.config import settings
+
+db = db_connector()
+
+load_dotenv()
+
+KEY = settings.jwt.jwt_secret
+
+
+class Auth:
+
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    SECRET_KEY = settings.jwt.jwt_secret
+    ALGORITHM = settings.jwt.jwt_algorithm
+
+    def verify_password(self, plain_password, hashed_password):
+        return self.pwd_context.verify(plain_password, hashed_password)
+
+    def get_password_hash(self, password: str):
+        return self.pwd_context.hash(password)
+
+    oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
+
+
+    async def create_access_token(self, data: dict, expires_delta: Optional[float] = None):
+        to_encode = data.copy()
+        if expires_delta:
+            expire = datetime.utcnow() + timedelta(seconds=expires_delta)
+        else:
+            expire = datetime.utcnow() + timedelta(minutes=15)
+        to_encode.update({"iat": datetime.utcnow(), "exp": expire, "scope": "access_token"})
+        encoded_access_token = jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
+        return encoded_access_token
+
+    def create_admin_access_token(self, admin_id: int, is_super_admin: bool):
+        expire = datetime.utcnow() + timedelta(hours=24)
+        to_encode = {
+            "admin_id": admin_id,
+            "is_super_admin": is_super_admin,
+            "exp": expire
+        }
+        return jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
+
+
+    async def create_refresh_token(self, data: dict, expires_delta: Optional[float] = None):
+        to_encode = data.copy()
+        if expires_delta:
+            expire = datetime.utcnow() + timedelta(seconds=expires_delta)
+        else:
+            expire = datetime.utcnow() + timedelta(days=7)
+        to_encode.update({"iat": datetime.utcnow(), "exp": expire, "scope": "refresh_token"})
+        encoded_refresh_token = jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
+        return encoded_refresh_token
+
+
+    async def decode_refresh_token(self, refresh_token: str):
+        try:
+            payload = jwt.decode(refresh_token, self.SECRET_KEY, algorithms=[self.ALGORITHM])
+            if payload['scope'] == 'refresh_token':
+                email = payload['sub']
+                return email
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Invalid scope for token')
+        except JWTError:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Could not validate credentials')
+
+
+    async def get_current_user(self, token: str = Depends(oauth2_scheme), user_db: Database = Depends(database.get_user_db)):
+        credentials_exception = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+        try:
+            # Decode JWT
+            payload = jwt.decode(token, self.SECRET_KEY, algorithms=[self.ALGORITHM])
+            if payload['scope'] == 'access_token':
+                email = payload["sub"]
+                if email is None:
+                    raise credentials_exception
+            else:
+                raise credentials_exception
+        except JWTError as e:
+            raise credentials_exception
+
+        user = await user_db.get_user_by_email(email=email)
+        if user is None:
+            raise credentials_exception
+        return user
+
+
+    async def get_current_admin(
+            token: str = Depends(oauth2_scheme),
+            db: AsyncSession = Depends(db_connector.get_session)
+    ):
+        try:
+            payload = jwt.decode(token, "your_secret_key", algorithms=["HS256"])
+            admin_id = payload.get("admin_id")
+            if admin_id is None:
+                raise HTTPException(status_code=401, detail="Невірний токен")
+        except jwt.PyJWTError:
+            raise HTTPException(status_code=401, detail="Невірний токен")
+
+        result = await db.execute(select(Admin).where(Admin.id == admin_id))
+        admin = result.scalar_one_or_none()
+
+        if admin is None:
+            raise HTTPException(status_code=401, detail="Адміністратор не знайдений")
+
+        return admin
+
+    async def get_current_super_admin(
+            current_admin: Admin = Depends(get_current_admin)
+    ):
+        if not current_admin.is_super_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Недостатньо прав. Потрібні права супер-адміністратора"
+            )
+        return current_admin
+
+
+auth_services = Auth()

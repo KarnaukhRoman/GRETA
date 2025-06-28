@@ -1,0 +1,227 @@
+// Apple Design System Mixins
+
+// Responsive breakpoints
+@mixin mobile {
+  @media (max-width: #{$breakpoint-mobile - 1px}) {
+    @content;
+  }
+}
+
+@mixin tablet {
+  @media (min-width: #{$breakpoint-mobile}) and (max-width: #{$breakpoint-tablet - 1px}) {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media (min-width: #{$breakpoint-tablet}) {
+    @content;
+  }
+}
+
+// Typography mixins
+@mixin text-xs {
+  font-size: $font-size-xs;
+  line-height: $line-height-normal;
+  font-weight: $font-weight-normal;
+}
+
+@mixin text-sm {
+  font-size: $font-size-sm;
+  line-height: $line-height-normal;
+  font-weight: $font-weight-normal;
+}
+
+@mixin text-base {
+  font-size: $font-size-base;
+  line-height: $line-height-normal;
+  font-weight: $font-weight-normal;
+}
+
+@mixin text-lg {
+  font-size: $font-size-lg;
+  line-height: $line-height-normal;
+  font-weight: $font-weight-normal;
+}
+
+@mixin text-xl {
+  font-size: $font-size-xl;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-medium;
+}
+
+@mixin text-2xl {
+  font-size: $font-size-2xl;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-semibold;
+}
+
+@mixin text-3xl {
+  font-size: $font-size-3xl;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-semibold;
+}
+
+@mixin text-4xl {
+  font-size: $font-size-4xl;
+  line-height: $line-height-tight;
+  font-weight: $font-weight-bold;
+}
+
+// Button mixins
+@mixin button-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: $border-radius-md;
+  font-family: $font-family-primary;
+  font-weight: $font-weight-medium;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba($apple-blue, 0.3);
+  }
+}
+
+@mixin button-primary {
+  @include button-base;
+  background: linear-gradient(135deg, $apple-blue 0%, $apple-blue-dark 100%);
+  color: $white;
+  box-shadow: $shadow-sm;
+  
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, $apple-blue-dark 0%, darken($apple-blue-dark, 5%) 100%);
+    box-shadow: $shadow-md;
+  }
+  
+  &:active:not(:disabled) {
+    box-shadow: $shadow-sm;
+  }
+}
+
+@mixin button-secondary {
+  @include button-base;
+  background: $apple-gray-2;
+  color: $apple-gray-12;
+  
+  &:hover:not(:disabled) {
+    background: $apple-gray-3;
+  }
+  
+  &:active:not(:disabled) {
+    background: $apple-gray-4;
+  }
+}
+
+@mixin button-ghost {
+  @include button-base;
+  background: transparent;
+  color: $apple-blue;
+  
+  &:hover:not(:disabled) {
+    background: rgba($apple-blue, 0.1);
+  }
+  
+  &:active:not(:disabled) {
+    background: rgba($apple-blue, 0.2);
+  }
+}
+
+// Input field mixins
+@mixin input-base {
+  width: 100%;
+  padding: $spacing-md;
+  border: 1px solid $apple-gray-3;
+  border-radius: $border-radius-md;
+  background: $white;
+  font-family: $font-family-primary;
+  @include text-base;
+  color: $apple-gray-12;
+  
+  &::placeholder {
+    color: $apple-gray-6;
+  }
+  
+  &:focus {
+    outline: none;
+    border-color: $apple-blue;
+    box-shadow: 0 0 0 3px rgba($apple-blue, 0.1);
+  }
+  
+  &:disabled {
+    background: $apple-gray-1;
+    color: $apple-gray-6;
+    cursor: not-allowed;
+  }
+  
+  &.error {
+    border-color: $apple-red;
+    
+    &:focus {
+      box-shadow: 0 0 0 3px rgba($apple-red, 0.1);
+    }
+  }
+}
+
+// Card mixins
+@mixin card-base {
+  background: $white;
+  border-radius: $border-radius-lg;
+  box-shadow: $shadow-md;
+  border: 1px solid $apple-gray-2;
+}
+
+@mixin card-elevated {
+  @include card-base;
+  box-shadow: $shadow-lg;
+}
+
+// Animation mixins
+@mixin fade-in {
+  animation: fadeIn $transition-slow ease-out;
+}
+
+@mixin slide-up {
+  animation: slideUp $transition-slow ease-out;
+}
+
+@mixin scale-in {
+  animation: scaleIn $transition-normal ease-out;
+}
+
+// Utility mixins
+@mixin flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@mixin flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@mixin absolute-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+@mixin glass-effect {
+  background: rgba($white, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba($white, 0.2);
+} 

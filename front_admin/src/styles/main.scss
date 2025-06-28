@@ -1,0 +1,301 @@
+// Main SCSS file for Apple Design System
+
+// Import variables, mixins, and animations
+@import 'variables';
+@import 'mixins';
+@import 'animations';
+
+// Global styles
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: $font-family-primary;
+  @include text-base;
+  color: $apple-gray-12;
+  background: $apple-gray-1;
+  line-height: $line-height-normal;
+  overflow-x: hidden;
+  min-height: 100vh;
+  width: 100%;
+}
+
+// Reset and base styles
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: $font-weight-semibold;
+  line-height: $line-height-tight;
+}
+
+p {
+  margin: 0 0 $spacing-md 0;
+}
+
+a {
+  color: $apple-blue;
+  text-decoration: none;
+  transition: color $transition-fast;
+  
+  &:hover {
+    color: $apple-blue-dark;
+  }
+}
+
+button {
+  font-family: $font-family-primary;
+}
+
+input, textarea, select {
+  font-family: $font-family-primary;
+}
+
+// Utility classes
+.text-center {
+  text-align: center;
+}
+
+.text-left {
+  text-align: left;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.font-light {
+  font-weight: $font-weight-light;
+}
+
+.font-normal {
+  font-weight: $font-weight-normal;
+}
+
+.font-medium {
+  font-weight: $font-weight-medium;
+}
+
+.font-semibold {
+  font-weight: $font-weight-semibold;
+}
+
+.font-bold {
+  font-weight: $font-weight-bold;
+}
+
+// Spacing utilities
+.m-0 { margin: 0; }
+.m-1 { margin: $spacing-xs; }
+.m-2 { margin: $spacing-sm; }
+.m-3 { margin: $spacing-md; }
+.m-4 { margin: $spacing-lg; }
+.m-5 { margin: $spacing-xl; }
+
+.p-0 { padding: 0; }
+.p-1 { padding: $spacing-xs; }
+.p-2 { padding: $spacing-sm; }
+.p-3 { padding: $spacing-md; }
+.p-4 { padding: $spacing-lg; }
+.p-5 { padding: $spacing-xl; }
+
+// Flex utilities
+.flex {
+  display: flex;
+}
+
+.flex-center {
+  @include flex-center;
+}
+
+.flex-between {
+  @include flex-between;
+}
+
+.flex-column {
+  flex-direction: column;
+}
+
+.flex-wrap {
+  flex-wrap: wrap;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+// Position utilities
+.relative {
+  position: relative;
+}
+
+.absolute {
+  position: absolute;
+}
+
+.fixed {
+  position: fixed;
+}
+
+.absolute-center {
+  @include absolute-center;
+}
+
+// Display utilities
+.block {
+  display: block;
+}
+
+.inline-block {
+  display: inline-block;
+}
+
+.hidden {
+  display: none;
+}
+
+// Width and height utilities
+.w-full {
+  width: 100%;
+}
+
+.h-full {
+  height: 100%;
+}
+
+.min-h-screen {
+  min-height: 100vh;
+}
+
+// Border radius utilities
+.rounded-sm {
+  border-radius: $border-radius-sm;
+}
+
+.rounded-md {
+  border-radius: $border-radius-md;
+}
+
+.rounded-lg {
+  border-radius: $border-radius-lg;
+}
+
+.rounded-xl {
+  border-radius: $border-radius-xl;
+}
+
+.rounded-full {
+  border-radius: $border-radius-full;
+}
+
+// Shadow utilities
+.shadow-sm {
+  box-shadow: $shadow-sm;
+}
+
+.shadow-md {
+  box-shadow: $shadow-md;
+}
+
+.shadow-lg {
+  box-shadow: $shadow-lg;
+}
+
+.shadow-xl {
+  box-shadow: $shadow-xl;
+}
+
+// Color utilities
+.text-white {
+  color: $white;
+}
+
+.text-black {
+  color: $black;
+}
+
+.text-blue {
+  color: $apple-blue;
+}
+
+.text-gray {
+  color: $apple-gray-6;
+}
+
+.text-red {
+  color: $apple-red;
+}
+
+.text-green {
+  color: $apple-green;
+}
+
+.bg-white {
+  background-color: $white;
+}
+
+.bg-gray-1 {
+  background-color: $apple-gray-1;
+}
+
+.bg-gray-2 {
+  background-color: $apple-gray-2;
+}
+
+.bg-blue {
+  background-color: $apple-blue;
+}
+
+// Responsive utilities
+@include mobile {
+  .mobile-hidden {
+    display: none;
+  }
+}
+
+@include desktop {
+  .desktop-hidden {
+    display: none;
+  }
+}
+
+// Focus styles
+.focus-ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba($apple-blue, 0.3);
+}
+
+// Selection styles
+::selection {
+  background-color: rgba($apple-blue, 0.2);
+  color: $apple-gray-12;
+}
+
+::-moz-selection {
+  background-color: rgba($apple-blue, 0.2);
+  color: $apple-gray-12;
+}
+
+// Print styles
+@media print {
+  .no-print {
+    display: none !important;
+  }
+} 
