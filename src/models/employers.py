@@ -33,7 +33,7 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin):
         "last_name",
         "phone_number",
         "company_name",
-        # "birth_date",
+        "position",
         # "address",
         # "city",
         # "postal_code",

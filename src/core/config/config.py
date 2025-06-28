@@ -148,6 +148,7 @@ class JWTSettings(BaseModel):
 #         """
 #         env_file = ".env"
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file="../../.env",
@@ -160,7 +161,6 @@ class Settings(BaseSettings):
     run: RunConfig
     # api: ApiPrefix
     api: ApiConfig
-
 
 
 # Создаем глобальный экземпляр настроек
