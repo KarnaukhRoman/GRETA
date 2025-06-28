@@ -106,47 +106,61 @@ class JWTSettings(BaseModel):
         return v
 
 
+# class Settings(BaseSettings):
+#     """
+#     Конфигурация приложения.
+#
+#     Управляет всеми настройками приложения через переменные окружения.
+#     Наследует BaseSettings для автоматической загрузки из .env файла.
+#
+#     Attributes:
+#         database_url: URL подключения к базе данных
+#         secret_key: Секретный ключ для JWT токенов
+#         algorithm: Алгоритм шифрования для JWT
+#         access_token_expire_minutes: Время жизни access токена в минутах
+#         refresh_token_expire_days: Время жизни refresh токена в днях
+#         admin_email: Email супер-администратора
+#         admin_password: Пароль супер-администратора
+#         admin_first_name: Имя супер-администратора
+#         admin_last_name: Фамилия супер-администратора
+#     """
+#
+#     # Настройки базы данных
+#     database_url: str = "sqlite:///./test.db"
+#
+#     # Настройки JWT токенов
+#     secret_key: str = "your-secret-key-here"
+#     algorithm: str = "HS256"
+#     access_token_expire_minutes: int = 30
+#     refresh_token_expire_days: int = 7
+#
+#     # Настройки супер-администратора
+#     admin_email: str = "admin@example.com"
+#     admin_password: str = "admin123"
+#     admin_first_name: str = "Super"
+#     admin_last_name: str = "Admin"
+#
+#     class Config:
+#         """
+#         Конфигурация для загрузки настроек.
+#
+#         Указывает имя файла с переменными окружения.
+#         """
+#         env_file = ".env"
+
 class Settings(BaseSettings):
-    """
-    Конфигурация приложения.
-    
-    Управляет всеми настройками приложения через переменные окружения.
-    Наследует BaseSettings для автоматической загрузки из .env файла.
-    
-    Attributes:
-        database_url: URL подключения к базе данных
-        secret_key: Секретный ключ для JWT токенов
-        algorithm: Алгоритм шифрования для JWT
-        access_token_expire_minutes: Время жизни access токена в минутах
-        refresh_token_expire_days: Время жизни refresh токена в днях
-        admin_email: Email супер-администратора
-        admin_password: Пароль супер-администратора
-        admin_first_name: Имя супер-администратора
-        admin_last_name: Фамилия супер-администратора
-    """
-    
-    # Настройки базы данных
-    database_url: str = "sqlite:///./test.db"
-    
-    # Настройки JWT токенов
-    secret_key: str = "your-secret-key-here"
-    algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
-    refresh_token_expire_days: int = 7
-    
-    # Настройки супер-администратора
-    admin_email: str = "admin@example.com"
-    admin_password: str = "admin123"
-    admin_first_name: str = "Super"
-    admin_last_name: str = "Admin"
-    
-    class Config:
-        """
-        Конфигурация для загрузки настроек.
-        
-        Указывает имя файла с переменными окружения.
-        """
-        env_file = ".env"
+    model_config = SettingsConfigDict(
+        env_file="../../.env",
+        case_sensitive=False,
+        env_nested_delimiter="__",
+        env_prefix="APP_GRETA__",
+    )
+    db: DBSettings
+    jwt: JWTSettings
+    run: RunConfig
+    # api: ApiPrefix
+    api: ApiConfig
+
 
 
 # Создаем глобальный экземпляр настроек
