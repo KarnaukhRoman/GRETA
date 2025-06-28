@@ -92,6 +92,7 @@ async def update_user(
     user_data: UserUpdateSchema,
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
+
     try:
         updated_user = await user_app_service.service_update_user(id, user_data)
         return updated_user

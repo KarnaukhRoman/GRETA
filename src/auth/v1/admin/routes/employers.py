@@ -85,6 +85,8 @@ async def update_employer(
     employer_data: EmployerUpdateSchema,
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
+    print(f"Employer ID {id}")
+    print(f"Employer data {employer_data}")
     try:
         updated_employer = await employer_app_service.service_update_employer(
             id, employer_data

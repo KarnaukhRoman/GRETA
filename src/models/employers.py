@@ -7,14 +7,14 @@ from core.db.mixins import CrUpDtMixin, RTokenMixin
 from core.db.mixins import IdIntPkMixin
 
 
-class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
+class Employer(Base, IdIntPkMixin, CrUpDtMixin):
     email: Mapped[str] = mapped_column(
         String(50), unique=True, index=True, nullable=False
     )
     password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True)
 
-    employer_profile: Mapped["EmployerProfile"] = relationship(
+    profile: Mapped["EmployerProfile"] = relationship(
         "EmployerProfile",
         back_populates="employer",
         uselist=False,
@@ -32,6 +32,7 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
         "first_name",
         "last_name",
         "phone_number",
+        "company_name",
         # "birth_date",
         # "address",
         # "city",
@@ -39,10 +40,10 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     ]
 
     def __getattr__(self, name):
-        """Автоматично проксує поля з employer_profile"""
+        """Автоматично проксує поля з profile"""
         if name in self.PROFILE_FIELDS:
-            if self.employer_profile:
-                return getattr(self.employer_profile, name, "")
+            if self.profile:
+                return getattr(self.profile, name, "")
             return ""
         raise AttributeError(
             f"'{self.__class__.__name__}' object has no attribute '{name}'"
@@ -51,7 +52,7 @@ class Employer(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     @property
     def full_name(self) -> str:
         """Повертає повне ім'я работодателя"""
-        if self.employer_profile:
+        if self.profile:
             return f"{self.first_name} {self.last_name}"  # Тепер використовуємо проксовані поля
         return ""
 
@@ -63,7 +64,9 @@ class EmployerProfile(Base, IdIntPkMixin, CrUpDtMixin):
     first_name: Mapped[str] = mapped_column(String(50))
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
-    employer = relationship("Employer", back_populates="employer_profile")
+    company_name: Mapped[str] = mapped_column(String(50))
+    position: Mapped[str] = mapped_column(String(50))
+    employer = relationship("Employer", back_populates="profile")
 
 
 class EmployerRefreshToken(BaseRefreshToken):

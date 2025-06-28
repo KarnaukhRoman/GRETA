@@ -78,7 +78,7 @@ class UserAppService:
         final_update_data = {**update_data, **special_fields}
 
         # Окремо обробити профіль
-        profile_data = final_update_data.pop("user_profile", None)
+        profile_data = final_update_data.pop("profile", None)
 
         # Оновлення
         if final_update_data:

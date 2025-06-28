@@ -43,7 +43,7 @@ class UserDAL:
         stmt = (
             select(User)
             .where(User.id == user_id)
-            .options(selectinload(User.user_profile))  # завантажити пов'язаний профіль
+            .options(selectinload(User.profile))  # завантажити пов'язаний профіль
         )
         result = await self.db.execute(stmt)
         return result.unique().scalars().first()
@@ -52,14 +52,14 @@ class UserDAL:
         """Отримати користувача з усіма зв'язками для перевірки та логування"""
         result = await self.db.execute(
             select(User)
-            .options(selectinload(User.user_profile), selectinload(User.user_roles))
+            .options(selectinload(User.profile), selectinload(User.user_roles))
             .where(User.id == user_id)
         )
         return result.scalar_one_or_none()
 
     async def get_all_users(self, status):
         stmt = select(User).options(
-            selectinload(User.user_profile), selectinload(User.user_roles)
+            selectinload(User.profile), selectinload(User.user_roles)
         )
         if status == "active":
             stmt = stmt.where(User.is_active == True)

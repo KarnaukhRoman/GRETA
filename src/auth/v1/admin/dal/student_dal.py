@@ -37,7 +37,7 @@ class StudentDAL:
         stmt = (
             select(Student)
             .where(Student.id == student_id)
-            .options(selectinload(Student.student_profile))
+            .options(selectinload(Student.profile))
         )
         result = await self.db.execute(stmt)
         return result.unique().scalars().first()
@@ -46,14 +46,18 @@ class StudentDAL:
         """Отримати студента з усіма зв'язками для перевірки та логування"""
         result = await self.db.execute(
             select(Student)
-            .options(selectinload(Student.student_profile), selectinload(Student.student_roles))
+            .options(
+                selectinload(Student.profile),
+                # selectinload(Student.student_roles),
+            )
             .where(Student.id == student_id)
         )
         return result.scalar_one_or_none()
 
     async def get_all_students(self, status):
         stmt = select(Student).options(
-            selectinload(Student.student_profile), selectinload(Student.student_roles)
+            selectinload(Student.profile),
+            # selectinload(Student.student_roles)
         )
         if status == "active":
             stmt = stmt.where(Student.is_active == True)
@@ -100,7 +104,11 @@ class StudentDAL:
 
     async def update_student_profile(self, student_id: int, data: dict):
         """Оновити профіль студента"""
-        stmt = update(StudentProfile).where(StudentProfile.student_id == student_id).values(**data)
+        stmt = (
+            update(StudentProfile)
+            .where(StudentProfile.student_id == student_id)
+            .values(**data)
+        )
         result = await self.db.execute(stmt)
 
         if result.rowcount == 0:
@@ -111,7 +119,9 @@ class StudentDAL:
 
     async def update_student_status(self, student_id: int, status):
         try:
-            stmt = update(Student).where(Student.id == student_id).values(is_active=status)
+            stmt = (
+                update(Student).where(Student.id == student_id).values(is_active=status)
+            )
             result = await self.db.execute(stmt)
 
             if result.rowcount == 0:

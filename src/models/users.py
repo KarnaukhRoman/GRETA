@@ -3,11 +3,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from core.db.base import Base
 from core.db.base_token import BaseRefreshToken
 
-from core.db.mixins import CrUpDtMixin, RTokenMixin
+from core.db.mixins import CrUpDtMixin
 from core.db.mixins import IdIntPkMixin
 
 
-class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
+class User(Base, IdIntPkMixin, CrUpDtMixin):
     email: Mapped[str] = mapped_column(
         String(50), unique=True, index=True, nullable=False
     )
@@ -21,7 +21,7 @@ class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
         passive_deletes=True,
         lazy="joined",
     )
-    user_profile: Mapped["UserProfile"] = relationship(
+    profile: Mapped["UserProfile"] = relationship(
         "UserProfile",
         back_populates="user",
         uselist=False,
@@ -57,8 +57,8 @@ class User(Base, IdIntPkMixin, CrUpDtMixin, RTokenMixin):
     def __getattr__(self, name):
         """Автоматично проксує поля з user_profile"""
         if name in self.PROFILE_FIELDS:
-            if self.user_profile:
-                return getattr(self.user_profile, name, "")
+            if self.profile:
+                return getattr(self.profile, name, "")
             return ""
         raise AttributeError(
             f"'{self.__class__.__name__}' object has no attribute '{name}'"
@@ -100,7 +100,7 @@ class UserProfile(Base, IdIntPkMixin, CrUpDtMixin):
     first_name: Mapped[str] = mapped_column(String(50))
     last_name: Mapped[str] = mapped_column(String(50))
     phone_number: Mapped[str] = mapped_column(String(20), nullable=True)
-    user = relationship("User", back_populates="user_profile")
+    user = relationship("User", back_populates="profile")
 
 
 class UserRefreshToken(BaseRefreshToken):

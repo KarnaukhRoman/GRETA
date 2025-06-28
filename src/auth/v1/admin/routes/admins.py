@@ -63,7 +63,7 @@ async def get_current_admin(current_user: dict = Depends(get_current_user_method
 
 
 # Show all admins
-@router.get("/all", response_model=List[AdminOut])
+@router.get("/", response_model=List[AdminOut])
 async def get_all_admins(
     status: AdminStatus = Query(
         AdminStatus.ACTIVE, description="Filter student: active, inactive or all"

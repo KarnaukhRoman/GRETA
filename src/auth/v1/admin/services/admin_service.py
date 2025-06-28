@@ -39,9 +39,9 @@ class AdminAppService:
             )
         if data.password:
             data.password = self.auth_service.get_password_hash(data.password)
-
+        admin_data = data.model_dump(exclude_unset=True)
         # new_data = data.model_dump()
-        return await self.admin_dal.update(admin_id, data)
+        return await self.admin_dal.update(admin_id, admin_data)
 
     async def service_delete_admin(self, admin_id: int, token_data):
         # user_data = await self.auth_service.get_user_data_from_token(token)

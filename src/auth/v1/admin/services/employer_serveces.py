@@ -89,7 +89,7 @@ class EmployerAppService:
         final_update_data = {**update_data, **special_fields}
 
         # Окремо обробити профіль
-        profile_data = final_update_data.pop("employer_profile", None)
+        profile_data = final_update_data.pop("profile", None)
 
         # Оновлення
         if final_update_data:
@@ -125,7 +125,7 @@ class EmployerAppService:
         deletion_info = {
             "employer_id": employer_id,
             "email": existing_employer.email,
-            "had_profile": existing_employer.employer_profile is not None,
+            "had_profile": existing_employer.profile is not None,
         }
 
         # Крок 3: Видалити користувача
@@ -138,5 +138,5 @@ class EmployerAppService:
         return {
             "message": f"Employer {employer_id} deleted successfully",
             "deleted_employer": {"id": employer_id, "email": deletion_info["email"]},
-            "cascaded_deletions": {"employer_profile": deletion_info["had_profile"]},
+            "cascaded_deletions": {"profile": deletion_info["had_profile"]},
         }

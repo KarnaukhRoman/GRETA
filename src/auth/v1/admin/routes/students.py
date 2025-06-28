@@ -2,6 +2,7 @@ from enum import Enum
 from typing import List
 
 from fastapi import APIRouter, Depends, Query, HTTPException
+from fastapi.dependencies.utils import request_body_to_args
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.v1.admin.schemas.student_schema import (
@@ -47,7 +48,6 @@ async def list_students(
     ),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
-
     try:
         students = await student_app_service.service_get_all_students(status)
         return students
@@ -81,6 +81,8 @@ async def update_student(
     student_data: StudentUpdateSchema,
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
+    print(f"Received id {id}")
+    print(f"Received data {student_data}")
     try:
         updated_student = await student_app_service.service_update_student(
             id, student_data

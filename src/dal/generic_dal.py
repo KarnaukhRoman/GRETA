@@ -5,21 +5,23 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel
 
 # Определяем типы для Generic
-T = TypeVar('T')  # Основная модель (User, Student, Employer)
-P = TypeVar('P')  # Профиль модели (UserProfile, StudentProfile, EmployerProfile)
-C = TypeVar('C', bound=BaseModel)  # Схема создания
-U = TypeVar('U', bound=BaseModel)  # Схема обновления
+T = TypeVar("T")  # Основная модель (User, Student, Employer)
+P = TypeVar("P")  # Профиль модели (UserProfile, StudentProfile, EmployerProfile)
+C = TypeVar("C", bound=BaseModel)  # Схема создания
+U = TypeVar("U", bound=BaseModel)  # Схема обновления
+
 
 class GenericDAL(Generic[T, P, C, U]):
     """
     Generic DAL для работы с моделями, имеющими профили
     """
+
     def __init__(
-        self, 
-        db: AsyncSession, 
+        self,
+        db: AsyncSession,
         model_class: Type[T],
         profile_class: Type[P],
-        profile_relation_name: str
+        profile_relation_name: str,
     ):
         self.db = db
         self.model_class = model_class
@@ -38,7 +40,7 @@ class GenericDAL(Generic[T, P, C, U]):
         result = await self.db.execute(stmt)
         return result.unique().scalar_one_or_none()
 
-    async def check_email_exists(self, email: str, exclude_id: int = None) -> bool:
+    async def check_email(self, email: str, exclude_id: int = None) -> bool:
         """Проверить существование email"""
         stmt = select(self.model_class).where(self.model_class.email == email)
         if exclude_id:
@@ -51,7 +53,9 @@ class GenericDAL(Generic[T, P, C, U]):
         stmt = (
             select(self.model_class)
             .where(self.model_class.id == id)
-            .options(selectinload(getattr(self.model_class, self.profile_relation_name)))
+            .options(
+                selectinload(getattr(self.model_class, self.profile_relation_name))
+            )
         )
         result = await self.db.execute(stmt)
         return result.unique().scalars().first()
@@ -61,7 +65,7 @@ class GenericDAL(Generic[T, P, C, U]):
         stmt = select(self.model_class).options(
             selectinload(getattr(self.model_class, self.profile_relation_name))
         )
-        
+
         if status == "active":
             stmt = stmt.where(self.model_class.is_active == True)
         elif status == "inactive":
@@ -89,13 +93,9 @@ class GenericDAL(Generic[T, P, C, U]):
 
         return new_model
 
-    async def update(self, id: int, data: U) -> Optional[T]:
+    async def update(self, id: int, data: dict) -> Optional[T]:
         """Обновить запись"""
-        stmt = (
-            update(self.model_class)
-            .where(self.model_class.id == id)
-            .values(**data.model_dump(exclude_unset=True))
-        )
+        stmt = update(self.model_class).where(self.model_class.id == id).values(**data)
         result = await self.db.execute(stmt)
         await self.db.commit()
 
@@ -108,7 +108,10 @@ class GenericDAL(Generic[T, P, C, U]):
         """Обновить профиль"""
         stmt = (
             update(self.profile_class)
-            .where(getattr(self.profile_class, f"{self.model_class.__name__.lower()}_id") == id)
+            .where(
+                getattr(self.profile_class, f"{self.model_class.__name__.lower()}_id")
+                == id
+            )
             .values(**data)
         )
         result = await self.db.execute(stmt)
@@ -157,4 +160,4 @@ class GenericDAL(Generic[T, P, C, U]):
             .values(is_active=False)
         )
         await self.db.commit()
-        return result.rowcount > 0 
+        return result.rowcount > 0

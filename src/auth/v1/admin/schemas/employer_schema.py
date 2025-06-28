@@ -16,7 +16,9 @@ class EmployerProfileSchema(BaseModel):
             ),
         ]
     ] = None
-    # age: Optional[int] = None
+
+    company_name: Optional[str] = None
+    position: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -35,6 +37,9 @@ class EmployerProfileUpdateSchema(BaseModel):
         ]
     ] = None
 
+    company_name: Optional[str] = None
+    position: Optional[str] = None
+
     class Config:
         from_attributes = True
 
@@ -42,7 +47,7 @@ class EmployerProfileUpdateSchema(BaseModel):
 class EmployerSchema(BaseModel):
     id: int
     email: str
-    employer_profile: EmployerProfileSchema | None  # None — якщо профілю ще немає
+    profile: EmployerProfileSchema | None  # None — якщо профілю ще немає
 
     class Config:
         from_attributes = True
@@ -52,14 +57,14 @@ class EmployerCreateSchema(BaseModel):
     email: EmailStr
     password: str
     is_active: bool = True
-    employer_profile: Optional[EmployerProfileSchema] = None
+    profile: Optional[EmployerProfileSchema] = None
 
 
 class EmployerCreateResponseSchema(BaseModel):
     id: int
     email: EmailStr
     is_active: bool = True
-    employer_profile: Optional[EmployerProfileSchema] = None
+    profile: Optional[EmployerProfileSchema] = None
 
     class Config:
         from_attributes = True
@@ -74,7 +79,7 @@ class EmployerUpdateSchema(BaseModel):
     #     pattern=r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).*$",  # Приклад: 1 велика, 1 мала, 1 цифра
     # )
     is_active: Optional[bool] = None  # Виправлено синтаксис
-    employer_profile: Optional[EmployerProfileUpdateSchema] = None
+    profile: Optional[EmployerProfileUpdateSchema] = None
 
 
 class EmployerProfileResponseSchema(BaseModel):
@@ -85,6 +90,8 @@ class EmployerProfileResponseSchema(BaseModel):
     last_name: str
     phone_number: Optional[str] = None
     employer_id: int
+    company_name: Optional[str] = None
+    position: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -111,7 +118,7 @@ class EmployerFullResponseSchema(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
-    employer_profile: Optional[EmployerProfileResponseSchema] = None
+    profile: Optional[EmployerProfileResponseSchema] = None
     user_roles: List[EmployerRoleResponseSchema] = []
     # НЕ включаємо password в відповідь!
 
@@ -125,7 +132,7 @@ class EmployerSafeResponseSchema(BaseModel):
     id: int
     email: EmailStr
     is_active: bool
-    employer_profile: Optional[EmployerProfileResponseSchema] = None
+    profile: Optional[EmployerProfileResponseSchema] = None
     # Без created_at, updated_at, user_roles для простішої відповіді
 
     class Config:
