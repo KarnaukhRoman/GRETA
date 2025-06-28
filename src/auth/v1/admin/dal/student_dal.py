@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import update, delete
+from sqlalchemy import update, delete, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -66,6 +66,35 @@ class StudentDAL:
 
         result = await self.db.execute(stmt)
         return result.unique().scalars().all()
+
+    async def get_stats(self):
+        """
+        Получает статистику по студентам.
+        
+        Возвращает количество активных, неактивных и общее количество
+        студентов в системе.
+        
+        Returns:
+            dict: Словарь со статистикой студентов
+        """
+        # Общее количество студентов
+        total_result = await self.db.execute(select(func.count(Student.id)))
+        total_count = total_result.scalar()
+
+        # Активные студенты
+        active_result = await self.db.execute(
+            select(func.count(Student.id)).where(Student.is_active == True)
+        )
+        active_count = active_result.scalar()
+
+        # Неактивные студенты
+        inactive_count = total_count - active_count
+
+        return {
+            "total": total_count,
+            "active": active_count,
+            "inactive": inactive_count
+        }
 
     async def create_student(self, student_data) -> Student:
         student_dict = student_data.dict(exclude={"profile"})

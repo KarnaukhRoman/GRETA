@@ -92,6 +92,16 @@ class UserAppService:
     async def service_update_user_status(self, user_id, status: bool):
         return await self.user_dal.update_user_status(user_id, status)
 
+    async def service_get_user_stats(self):
+        """
+        Получает статистику по пользователям.
+        
+        Returns:
+            dict: Словарь со статистикой пользователей
+        """
+        stats = await self.user_dal.get_stats()
+        return stats
+
     async def service_delete_user(self, user_id: int) -> dict:
         """
         Алгоритм видалення користувача:

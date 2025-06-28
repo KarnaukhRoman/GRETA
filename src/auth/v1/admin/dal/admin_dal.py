@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import update, delete
+from sqlalchemy import update, delete, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -120,3 +120,32 @@ class AdminDAL(GenericDAL[Admin, None, AdminCreate, AdminUpdate]):
 
         result = await self.db.execute(stmt)
         return result.unique().scalars().all()
+
+    async def get_stats(self):
+        """
+        Получает статистику по администраторам.
+        
+        Возвращает количество активных, неактивных и общее количество
+        администраторов в системе.
+        
+        Returns:
+            dict: Словарь со статистикой админов
+        """
+        # Общее количество админов
+        total_result = await self.db.execute(select(func.count(Admin.id)))
+        total_count = total_result.scalar()
+
+        # Активные админы
+        active_result = await self.db.execute(
+            select(func.count(Admin.id)).where(Admin.is_active == True)
+        )
+        active_count = active_result.scalar()
+
+        # Неактивные админы
+        inactive_count = total_count - active_count
+
+        return {
+            "total": total_count,
+            "active": active_count,
+            "inactive": inactive_count
+        }

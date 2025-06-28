@@ -59,6 +59,21 @@ async def list_employers(
         raise HTTPException(status_code=400, detail=str(e))
 
 
+# Get employer statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
+@router.get("/stats")
+async def get_employer_stats(
+    employer_app_service: EmployerAppService = Depends(get_employer_app_service),
+):
+    """
+    Получает статистику по работодателям.
+    
+    Returns:
+        dict: Статистика с количеством активных, неактивных и общим количеством работодателей
+    """
+    stats = await employer_app_service.service_get_employer_stats()
+    return stats
+
+
 @router.get("/{id}", response_model=EmployerSafeResponseSchema)
 async def get_employer(
     id: int,

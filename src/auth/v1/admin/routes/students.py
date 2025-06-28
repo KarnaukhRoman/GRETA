@@ -6,6 +6,7 @@ from fastapi.dependencies.utils import request_body_to_args
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.v1.admin.schemas.student_schema import (
+    StudentSchema,
     StudentCreateSchema,
     StudentCreateResponseSchema,
     StudentSafeResponseSchema,
@@ -41,10 +42,24 @@ def get_student_app_service(
     return StudentAppService(student_dal, auth_service)
 
 
+@router.get("/stats")
+async def get_student_stats(
+    student_app_service: StudentAppService = Depends(get_student_app_service),
+):
+    """
+    Получает статистику по студентам.
+    
+    Returns:
+        dict: Статистика с количеством активных, неактивных и общим количеством студентов
+    """
+    stats = await student_app_service.service_get_student_stats()
+    return stats
+
+
 @router.get("/", response_model=List[StudentSafeResponseSchema])
 async def list_students(
     status: StudentStatus = Query(
-        StudentStatus.ACTIVE, description="Filter student: active, inactive or all"
+        StudentStatus.ACTIVE, description="Filter students: active, inactive or all"
     ),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
@@ -57,8 +72,8 @@ async def list_students(
         raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.get("/{id}", response_model=StudentSafeResponseSchema)
-async def get_student(
+@router.get("/{id}", response_model=StudentSchema)
+async def get_student_by_id(
     id: int,
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
@@ -75,7 +90,7 @@ async def create_student(
     return new_student
 
 
-@router.put("/{id}")
+@router.put("/{id}", response_model=StudentSafeResponseSchema)
 async def update_student(
     id: int,
     student_data: StudentUpdateSchema,
@@ -110,7 +125,7 @@ async def delete_student(
 
 
 @router.patch("/{id}/status")
-async def disable_student(
+async def status_student(
     id: int,
     status: StudentStatusUpdate,  # Очікує {"is_active": true/false}
     student_app_service: StudentAppService = Depends(get_student_app_service),
@@ -133,3 +148,8 @@ async def disable_student(
 @router.patch("/reset-password/{id}")
 async def reset_student_password(id: int):
     return {"message": f"Student {id} password reset"}
+
+
+@router.patch("/assign-role/{id}")
+async def assign_student_role(id: int):
+    return {"message": f"Role assigned to student {id}"}

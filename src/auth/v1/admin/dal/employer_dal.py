@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
 from dal.generic_dal import GenericDAL
@@ -70,3 +70,32 @@ class EmployerDAL(
     async def delete_employer(self, employer_id: int):
         """Delete employer"""
         return await self.delete(employer_id)
+
+    async def get_stats(self):
+        """
+        Получает статистику по работодателям.
+        
+        Возвращает количество активных, неактивных и общее количество
+        работодателей в системе.
+        
+        Returns:
+            dict: Словарь со статистикой работодателей
+        """
+        # Общее количество работодателей
+        total_result = await self.db.execute(select(func.count(Employer.id)))
+        total_count = total_result.scalar()
+
+        # Активные работодатели
+        active_result = await self.db.execute(
+            select(func.count(Employer.id)).where(Employer.is_active == True)
+        )
+        active_count = active_result.scalar()
+
+        # Неактивные работодатели
+        inactive_count = total_count - active_count
+
+        return {
+            "total": total_count,
+            "active": active_count,
+            "inactive": inactive_count
+        }

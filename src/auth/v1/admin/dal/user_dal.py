@@ -1,6 +1,6 @@
 from typing import Optional
 
-from sqlalchemy import update, delete
+from sqlalchemy import update, delete, func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -68,6 +68,35 @@ class UserDAL:
 
         result = await self.db.execute(stmt)
         return result.unique().scalars().all()
+
+    async def get_stats(self):
+        """
+        Получает статистику по пользователям.
+        
+        Возвращает количество активных, неактивных и общее количество
+        пользователей в системе.
+        
+        Returns:
+            dict: Словарь со статистикой пользователей
+        """
+        # Общее количество пользователей
+        total_result = await self.db.execute(select(func.count(User.id)))
+        total_count = total_result.scalar()
+
+        # Активные пользователи
+        active_result = await self.db.execute(
+            select(func.count(User.id)).where(User.is_active == True)
+        )
+        active_count = active_result.scalar()
+
+        # Неактивные пользователи
+        inactive_count = total_count - active_count
+
+        return {
+            "total": total_count,
+            "active": active_count,
+            "inactive": inactive_count
+        }
 
     async def create_user(self, user_data) -> User:
         user_dict = user_data.dict(exclude={"profile"})

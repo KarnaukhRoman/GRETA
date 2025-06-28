@@ -76,6 +76,21 @@ async def get_all_admins(
     # return [{"id": 1, "name": "Admin 1"}]
 
 
+# Get admin statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
+@router.get("/stats")
+async def get_admin_stats(
+    admin_app_service: AdminAppService = Depends(get_admin_app_service),
+):
+    """
+    Получает статистику по администраторам.
+    
+    Returns:
+        dict: Статистика с количеством активных, неактивных и общим количеством админов
+    """
+    stats = await admin_app_service.service_get_admin_stats()
+    return stats
+
+
 # Show admin by id
 @router.get("/{id}", response_model=AdminResponse)
 async def get_user(id: int, admin_app_service=Depends(get_admin_app_service)):

@@ -101,6 +101,16 @@ class StudentAppService:
     async def service_update_student_status(self, student_id, status: bool):
         return await self.student_dal.update_student_status(student_id, status)
 
+    async def service_get_student_stats(self):
+        """
+        Получает статистику по студентам.
+        
+        Returns:
+            dict: Словарь со статистикой студентов
+        """
+        stats = await self.student_dal.get_stats()
+        return stats
+
     async def service_delete_student(self, student_id: int) -> dict:
         """
         Алгоритм видалення користувача:

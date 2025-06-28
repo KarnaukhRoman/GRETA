@@ -103,6 +103,16 @@ class EmployerAppService:
     async def service_update_employer_status(self, employer_id, status: bool):
         return await self.employer_dal.update_employer_status(employer_id, status)
 
+    async def service_get_employer_stats(self):
+        """
+        Получает статистику по работодателям.
+        
+        Returns:
+            dict: Словарь со статистикой работодателей
+        """
+        stats = await self.employer_dal.get_stats()
+        return stats
+
     async def service_delete_employer(self, employer_id: int) -> dict:
         """
         Алгоритм видалення користувача:

@@ -62,6 +62,21 @@ async def list_users(
     # return [{"id": 1, "name": "User 1"}]
 
 
+# Get user statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
+@router.get("/stats")
+async def get_user_stats(
+    user_app_service: UserAppService = Depends(get_user_app_service),
+):
+    """
+    Получает статистику по пользователям.
+    
+    Returns:
+        dict: Статистика с количеством активных, неактивных и общим количеством пользователей
+    """
+    stats = await user_app_service.service_get_user_stats()
+    return stats
+
+
 # TODO: добавить функцию отримання користувача по id
 # DONE: completed 11.06.2025
 @router.get("/{id}", response_model=UserSchema)

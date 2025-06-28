@@ -54,6 +54,16 @@ class AdminAppService:
         delete_admin = await self.admin_dal.delete_admin(admin_id)
         return delete_admin
 
+    async def service_get_admin_stats(self):
+        """
+        Получает статистику по администраторам.
+        
+        Returns:
+            dict: Словарь со статистикой админов
+        """
+        stats = await self.admin_dal.get_stats()
+        return stats
+
     async def service_refresh_token(self, refresh_token: str):
         pass
 
