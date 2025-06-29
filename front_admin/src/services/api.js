@@ -15,6 +15,7 @@ class ApiService {
   }
 
   removeAuthToken() {
+    console.log('🔴 REMOVING ACCESS TOKEN - Stack trace:', new Error().stack);
     localStorage.removeItem('access_token');
   }
 
@@ -27,14 +28,17 @@ class ApiService {
   }
 
   removeRefreshToken() {
+    console.log('🔴 REMOVING REFRESH TOKEN - Stack trace:', new Error().stack);
     localStorage.removeItem('refresh_token');
   }
 
   // Request helper
   async makeRequest(endpoint, options = {}) {
-    const token = this.getAuthToken();
+    let token = this.getAuthToken();
+    const refreshToken = this.getRefreshToken();
     const fullUrl = `${this.baseURL}${endpoint}`;
-    console.log('Making request to:', fullUrl);
+    console.log('🌐 Making request to:', fullUrl);
+    console.log('🔑 Current tokens - Access:', !!token, 'Refresh:', !!refreshToken);
     
     const config = {
       headers: {
@@ -44,6 +48,22 @@ class ApiService {
       ...options,
     };
 
+    // If no access token but refresh token exists, try to refresh first
+    if (!token && refreshToken) {
+      console.log('🔄 No access token found, but refresh token exists. Attempting to refresh...');
+      const refreshed = await this.refreshToken();
+      if (refreshed) {
+        token = this.getAuthToken();
+        console.log('✅ Token refreshed successfully, proceeding with request...');
+      } else {
+        console.log('❌ Token refresh failed, redirecting to login...');
+        this.removeAuthToken();
+        this.removeRefreshToken();
+        window.location.href = '/login';
+        throw new Error('Authentication failed');
+      }
+    }
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -52,14 +72,17 @@ class ApiService {
       const response = await fetch(fullUrl, config);
       
       if (response.status === 401) {
+        console.log('Received 401, attempting token refresh...');
         // Token expired, try to refresh
         const refreshed = await this.refreshToken();
         if (refreshed) {
+          console.log('Token refreshed successfully, retrying request...');
           // Retry the request with new token
           config.headers.Authorization = `Bearer ${this.getAuthToken()}`;
           const retryResponse = await fetch(fullUrl, config);
           return this.handleResponse(retryResponse);
         } else {
+          console.log('Token refresh failed, redirecting to login...');
           // Refresh failed, redirect to login
           this.removeAuthToken();
           this.removeRefreshToken();
@@ -139,12 +162,20 @@ class ApiService {
 
   async refreshToken() {
     const refreshToken = this.getRefreshToken();
+    console.log('🔄 refreshToken() called, refresh token exists:', !!refreshToken);
+    
     if (!refreshToken) {
+      console.log('❌ No refresh token available');
       return false;
     }
 
+    console.log('Attempting to refresh token...');
+    
     try {
-      const response = await fetch(`${this.baseURL}/admin/auth/refresh`, {
+      const refreshUrl = `${this.baseURL}/admin/auth/refresh`;
+      console.log('🔄 Sending refresh request to:', refreshUrl);
+      
+      const response = await fetch(refreshUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -154,19 +185,46 @@ class ApiService {
         }),
       });
 
+      console.log('Refresh response status:', response.status);
+
       if (response.ok) {
         const data = await response.json();
+        console.log('✅ Refresh successful, new access token received');
+        
         this.setAuthToken(data.access_token);
         if (data.refresh_token) {
           this.setRefreshToken(data.refresh_token);
+          console.log('New refresh token also received');
         }
         return true;
+      } else {
+        // Handle specific error responses
+        let errorMessage = 'Token refresh failed';
+        try {
+          const errorData = await response.json();
+          if (errorData.detail) {
+            errorMessage = errorData.detail;
+          } else if (errorData.message) {
+            errorMessage = errorData.message;
+          }
+        } catch (e) {
+          // If we can't parse JSON, use status-based message
+          if (response.status === 401) {
+            errorMessage = 'Refresh token is invalid or expired';
+          } else if (response.status === 403) {
+            errorMessage = 'Access forbidden during token refresh';
+          } else if (response.status === 500) {
+            errorMessage = 'Server error during token refresh';
+          }
+        }
+        
+        console.error('Token refresh failed:', errorMessage);
+        return false;
       }
     } catch (error) {
-      console.error('Token refresh failed:', error);
+      console.error('Token refresh network error:', error);
+      return false;
     }
-
-    return false;
   }
 
   // Authentication
