@@ -319,6 +319,44 @@ class ApiService {
     });
   }
 
+  // Statistics operations
+  async getAllStats() {
+    try {
+      const [adminsStats, usersStats, studentsStats, employersStats] = await Promise.all([
+        this.makeRequest('/admin/admins/stats'),
+        this.makeRequest('/admin/users/stats'),
+        this.makeRequest('/admin/students/stats'),
+        this.makeRequest('/admin/employers/stats')
+      ]);
+
+      return {
+        admins: adminsStats,
+        users: usersStats,
+        students: studentsStats,
+        employers: employersStats
+      };
+    } catch (error) {
+      console.error('Error fetching all stats:', error);
+      throw error;
+    }
+  }
+
+  async getAdminsStats() {
+    return this.makeRequest('/admin/admins/stats');
+  }
+
+  async getUsersStats() {
+    return this.makeRequest('/admin/users/stats');
+  }
+
+  async getStudentsStats() {
+    return this.makeRequest('/admin/students/stats');
+  }
+
+  async getEmployersStats() {
+    return this.makeRequest('/admin/employers/stats');
+  }
+
   // Profile operations
   async getProfile() {
     return this.makeRequest('/admin/auth/profile');
