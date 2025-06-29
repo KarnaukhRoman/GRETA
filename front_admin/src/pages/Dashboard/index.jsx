@@ -25,41 +25,49 @@ const Dashboard = () => {
           id: 'admins',
           title: 'Administrators',
           count: allStats.admins.total,
-          change: `+${allStats.admins.active}`,
-          changeType: 'positive',
+          active: allStats.admins.active,
+          inactive: allStats.admins.inactive,
           icon: '👑',
           color: '#FF9500',
-          path: '/admins'
+          bgColor: '#FFF3E0',
+          path: '/admins',
+          description: 'System administrators'
         },
         {
           id: 'teachers',
           title: 'Teachers',
           count: allStats.users.total,
-          change: `+${allStats.users.active}`,
-          changeType: 'positive',
+          active: allStats.users.active,
+          inactive: allStats.users.inactive,
           icon: '👨‍🏫',
           color: '#007AFF',
-          path: '/users'
+          bgColor: '#E3F2FD',
+          path: '/users',
+          description: 'Teaching staff'
         },
         {
           id: 'students',
           title: 'Students',
           count: allStats.students.total,
-          change: `+${allStats.students.active}`,
-          changeType: 'positive',
+          active: allStats.students.active,
+          inactive: allStats.students.inactive,
           icon: '👨‍🎓',
           color: '#34C759',
-          path: '/students'
+          bgColor: '#E8F5E8',
+          path: '/students',
+          description: 'Enrolled students'
         },
         {
           id: 'employers',
           title: 'Employers',
           count: allStats.employers.total,
-          change: `+${allStats.employers.active}`,
-          changeType: 'positive',
+          active: allStats.employers.active,
+          inactive: allStats.employers.inactive,
           icon: '🏢',
           color: '#5856D6',
-          path: '/employers'
+          bgColor: '#F3F0FF',
+          path: '/employers',
+          description: 'Partner companies'
         }
       ];
       
@@ -74,41 +82,49 @@ const Dashboard = () => {
           id: 'admins',
           title: 'Administrators',
           count: 0,
-          change: '+0',
-          changeType: 'positive',
+          active: 0,
+          inactive: 0,
           icon: '👑',
           color: '#FF9500',
-          path: '/admins'
+          bgColor: '#FFF3E0',
+          path: '/admins',
+          description: 'System administrators'
         },
         {
           id: 'teachers',
           title: 'Teachers',
           count: 0,
-          change: '+0',
-          changeType: 'positive',
+          active: 0,
+          inactive: 0,
           icon: '👨‍🏫',
           color: '#007AFF',
-          path: '/users'
+          bgColor: '#E3F2FD',
+          path: '/users',
+          description: 'Teaching staff'
         },
         {
           id: 'students',
           title: 'Students',
           count: 0,
-          change: '+0',
-          changeType: 'positive',
+          active: 0,
+          inactive: 0,
           icon: '👨‍🎓',
           color: '#34C759',
-          path: '/students'
+          bgColor: '#E8F5E8',
+          path: '/students',
+          description: 'Enrolled students'
         },
         {
           id: 'employers',
           title: 'Employers',
           count: 0,
-          change: '+0',
-          changeType: 'positive',
+          active: 0,
+          inactive: 0,
           icon: '🏢',
           color: '#5856D6',
-          path: '/employers'
+          bgColor: '#F3F0FF',
+          path: '/employers',
+          description: 'Partner companies'
         }
       ]);
     } finally {
@@ -199,6 +215,7 @@ const Dashboard = () => {
             className="stat-card clickable"
             onClick={() => handleStatCardClick(stat.path)}
             title={`Click to view ${stat.title}`}
+            style={{ background: stat.bgColor }}
           >
             <div className="stat-header">
               <div 
@@ -207,15 +224,22 @@ const Dashboard = () => {
               >
                 {stat.icon}
               </div>
-              <div className="stat-change">
-                <span className={`change-indicator ${stat.changeType}`}>
-                  {stat.change}
-                </span>
-              </div>
+              <div className="stat-count-header">{stat.count}</div>
             </div>
             <div className="stat-content">
               <h3 className="stat-title">{stat.title}</h3>
-              <p className="stat-count">{stat.count}</p>
+              <p className="stat-description">{stat.description}</p>
+              
+              <div className="stat-details">
+                <div className="stat-detail">
+                  <span className="detail-label">Active:</span>
+                  <span className="detail-value active">{stat.active}</span>
+                </div>
+                <div className="stat-detail">
+                  <span className="detail-label">Inactive:</span>
+                  <span className="detail-value inactive">{stat.inactive}</span>
+                </div>
+              </div>
             </div>
           </div>
         ))}
