@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.v1.admin.dal.admin_dal import AdminDAL
 from auth.v1.admin.schemas.admin_schema import AdminUpdate
 from auth.v1.admin.schemas.schemas import UserDataFromToken
+from auth.v1.admin.depends.permissions import require_admin, require_super_admin
 
 # from auth.v1.admin.services.admin_repo import AdminAppService
 from auth.v1.admin.services.auth_services import AuthService
@@ -57,9 +58,8 @@ class AdminStatus(str, Enum):
 # todo подумать над объединением просмотра профилей
 # DONE 13.06.2025
 @router.get("/me")
-async def get_current_admin(current_user: dict = Depends(get_current_user_method())):
-
-    return current_user
+async def get_current_admin(current_admin = Depends(require_admin)):
+    return current_admin
 
 
 # Show all admins
@@ -68,9 +68,9 @@ async def get_all_admins(
     status: AdminStatus = Query(
         AdminStatus.ACTIVE, description="Filter student: active, inactive or all"
     ),
+    current_admin = Depends(require_admin),
     admin_app_service: AdminAppService = Depends(get_admin_app_service),
 ):
-
     admins = await admin_app_service.service_get_all_admins(status)
     return admins
     # return [{"id": 1, "name": "Admin 1"}]
@@ -79,6 +79,7 @@ async def get_all_admins(
 # Get admin statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
 @router.get("/stats")
 async def get_admin_stats(
+    current_admin = Depends(require_admin),
     admin_app_service: AdminAppService = Depends(get_admin_app_service),
 ):
     """
@@ -93,7 +94,11 @@ async def get_admin_stats(
 
 # Show admin by id
 @router.get("/{id}", response_model=AdminResponse)
-async def get_user(id: int, admin_app_service=Depends(get_admin_app_service)):
+async def get_user(
+    id: int, 
+    current_admin = Depends(require_admin),
+    admin_app_service=Depends(get_admin_app_service)
+):
     admin = await admin_app_service.service_get_admin_by_id(id)
     return admin
 
@@ -102,6 +107,7 @@ async def get_user(id: int, admin_app_service=Depends(get_admin_app_service)):
 @router.post("/", response_model=AdminResponse)
 async def create_admin(
     data_admin: AdminCreate,
+    current_admin = Depends(require_admin),
     admin_app_service: AdminAppService = Depends(get_admin_app_service),
 ):
     new_admin = await admin_app_service.service_create_admin(data_admin)
@@ -114,6 +120,7 @@ async def create_admin(
 async def update_admin(
     id: int,
     update_data: AdminUpdate,
+    current_admin = Depends(require_admin),
     admin_app_service: AdminAppService = Depends(get_admin_app_service),
 ):
     updated_admin = await admin_app_service.service_update_admin(id, update_data)
@@ -122,17 +129,20 @@ async def update_admin(
 
 # todo Disable administrator
 @router.patch("/disable/{id}")
-async def disable_admin(id: int):
+async def disable_admin(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"Admin {id} disabled"}
 
 
 @router.delete("/{id}")
 async def delete_admin(
     id: int,
-    current_user: dict = Depends(get_current_user_method()),
+    current_admin = Depends(require_super_admin),
     admin_app_service: AdminAppService = Depends(get_admin_app_service),
 ):
-    deleted_admin = await admin_app_service.service_delete_admin(id, current_user)
+    deleted_admin = await admin_app_service.service_delete_admin(id, current_admin)
 
     # return deleted_admin
     return deleted_admin

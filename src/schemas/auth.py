@@ -48,3 +48,25 @@ class DeviceInfo(BaseModel):
     user_agent: Optional[str] = None
     ip_address: Optional[str] = None
     device_type: Optional[str] = None
+
+
+# 👤 Базовая схема для данных пользователя из токена
+class BaseUserDataFromToken(BaseModel):
+    """
+    Базовая схема для данных пользователя из JWT токена.
+    
+    Содержит общие поля для всех типов пользователей.
+    Используется как основа для специфичных схем.
+    
+    Attributes:
+        sub: ID пользователя
+        email: Email пользователя
+        user_type: Тип пользователя ("admin", "student", "employer", "user")
+        exp: Время истечения токена
+        iat: Время создания токена
+    """
+    sub: int  # user_id
+    email: EmailStr
+    user_type: str  # "admin", "student", "employer", "user"
+    exp: datetime
+    iat: datetime

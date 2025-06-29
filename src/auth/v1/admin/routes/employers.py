@@ -14,6 +14,7 @@ from auth.v1.admin.schemas.employer_schema import (
 from auth.v1.admin.services.auth_services import AuthService
 from auth.v1.admin.services.employer_serveces import EmployerAppService
 from auth.v1.admin.dal.employer_dal import EmployerDAL
+from auth.v1.admin.depends.permissions import require_admin, require_super_admin
 from core.db import db_connector
 
 router = APIRouter()
@@ -47,9 +48,9 @@ async def list_employers(
     status: EmployerStatus = Query(
         EmployerStatus.ACTIVE, description="Filter employer: active, inactive or all"
     ),
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
-
     try:
         employers = await employer_app_service.service_get_all_employers(status)
         return employers
@@ -62,6 +63,7 @@ async def list_employers(
 # Get employer statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
 @router.get("/stats")
 async def get_employer_stats(
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     """
@@ -77,6 +79,7 @@ async def get_employer_stats(
 @router.get("/{id}", response_model=EmployerSafeResponseSchema)
 async def get_employer(
     id: int,
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     employer = await employer_app_service.service_get_employer_with_profile_by_id(
@@ -88,6 +91,7 @@ async def get_employer(
 @router.post("/", response_model=EmployerCreateResponseSchema)
 async def create_employer(
     employer_data: EmployerCreateSchema,
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     new_employer = await employer_app_service.service_create_employer(employer_data)
@@ -98,6 +102,7 @@ async def create_employer(
 async def update_employer(
     id: int,
     employer_data: EmployerUpdateSchema,
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     print(f"Employer ID {id}")
@@ -116,6 +121,7 @@ async def update_employer(
 @router.delete("/{id}")
 async def delete_employer(
     id: int,
+    current_admin = Depends(require_super_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     try:
@@ -133,6 +139,7 @@ async def delete_employer(
 async def disable_employer(
     id: int,
     status: EmployerStatusUpdate,  # Очікує {"is_active": true/false}
+    current_admin = Depends(require_admin),
     employer_app_service: EmployerAppService = Depends(get_employer_app_service),
 ):
     try:
@@ -151,5 +158,8 @@ async def disable_employer(
 
 
 @router.patch("/reset-password/{id}")
-async def reset_employer_password(id: int):
+async def reset_employer_password(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"Employer {id} password reset"}

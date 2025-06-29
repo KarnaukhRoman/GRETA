@@ -16,6 +16,7 @@ from auth.v1.admin.schemas.student_schema import (
 from auth.v1.admin.services.auth_services import AuthService
 from auth.v1.admin.services.student_serveces import StudentAppService
 from auth.v1.admin.dal.student_dal import StudentDAL
+from auth.v1.admin.depends.permissions import require_admin, require_super_admin
 from core.db import db_connector
 
 router = APIRouter()
@@ -44,6 +45,7 @@ def get_student_app_service(
 
 @router.get("/stats")
 async def get_student_stats(
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     """
@@ -61,6 +63,7 @@ async def list_students(
     status: StudentStatus = Query(
         StudentStatus.ACTIVE, description="Filter students: active, inactive or all"
     ),
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     try:
@@ -75,6 +78,7 @@ async def list_students(
 @router.get("/{id}", response_model=StudentSchema)
 async def get_student_by_id(
     id: int,
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     student = await student_app_service.service_get_student_with_profile_by_id(int(id))
@@ -84,6 +88,7 @@ async def get_student_by_id(
 @router.post("/", response_model=StudentCreateResponseSchema)
 async def create_student(
     student_data: StudentCreateSchema,
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     new_student = await student_app_service.service_create_student(student_data)
@@ -94,6 +99,7 @@ async def create_student(
 async def update_student(
     id: int,
     student_data: StudentUpdateSchema,
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     print(f"Received id {id}")
@@ -111,7 +117,9 @@ async def update_student(
 
 @router.delete("/{id}")
 async def delete_student(
-    id: int, student_app_service: StudentAppService = Depends(get_student_app_service)
+    id: int, 
+    current_admin = Depends(require_super_admin),
+    student_app_service: StudentAppService = Depends(get_student_app_service)
 ):
     try:
         result = await student_app_service.service_delete_student(id)
@@ -128,6 +136,7 @@ async def delete_student(
 async def status_student(
     id: int,
     status: StudentStatusUpdate,  # Очікує {"is_active": true/false}
+    current_admin = Depends(require_admin),
     student_app_service: StudentAppService = Depends(get_student_app_service),
 ):
     try:
@@ -146,10 +155,16 @@ async def status_student(
 
 
 @router.patch("/reset-password/{id}")
-async def reset_student_password(id: int):
+async def reset_student_password(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"Student {id} password reset"}
 
 
 @router.patch("/assign-role/{id}")
-async def assign_student_role(id: int):
+async def assign_student_role(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"Role assigned to student {id}"}

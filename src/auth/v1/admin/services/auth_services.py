@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 import bcrypt
-from auth.v1.admin.schemas.schemas import UserDataFromToken
+from auth.v1.admin.schemas.schemas import AdminUserDataFromToken
 from models import Admin
 from core.config import settings  # зручно зберігати секрет тут
 
@@ -43,45 +43,55 @@ class AuthService:
         tokenUrl=settings.api.admin_auth_prefix_login + "/login", auto_error=False
     )
 
-    async def create_access_token(
-        self, data: dict, expires_delta: Optional[timedelta] = None
-    ):
-        to_encode = data.copy()
-        print(data)
+    async def create_admin_access_token(self, admin: Admin) -> str:
+        """
+        Создает JWT токен для администратора с информацией о правах.
 
-        if expires_delta:
-            expire = datetime.now(timezone.utc) + expires_delta
-        else:
-            expire = datetime.now(timezone.utc) + timedelta(
-                minutes=self.JWT_TIME_EXPIRES
-            )
+        Args:
+            admin: Объект администратора
 
-        to_encode.update(
-            {"iat": datetime.now(timezone.utc), "exp": expire, "type": "access_token"}
-        )
-        print(to_encode)
-        encoded_access_token = jwt.encode(
-            to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM
-        )
-        return encoded_access_token
+        Returns:
+            str: JWT токен
+        """
+        expire = datetime.utcnow() + timedelta(minutes=self.JWT_TIME_EXPIRES)
 
-    async def create_refresh_token(
-        self, data: dict, expires_delta: Optional[timedelta] = None
-    ):
-        to_encode = data.copy()
+        to_encode = {
+            "sub": str(admin.id),
+            "email": admin.email,
+            "user_type": "admin",
+            "is_admin": True,
+            "is_super_admin": admin.is_super_admin,
+            "exp": expire,
+            "iat": datetime.utcnow(),
+            "type": "access",
+        }
 
-        if expires_delta:
-            expire = datetime.now(timezone.utc) + expires_delta
-        else:
-            expire = datetime.now(timezone.utc) + timedelta(days=self.JWT_REFRESH_DAY)
+        return jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
 
-        to_encode.update(
-            {"iat": datetime.now(timezone.utc), "exp": expire, "type": "refresh_token"}
-        )
-        encoded_refresh_token = jwt.encode(
-            to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM
-        )
-        return encoded_refresh_token
+    async def create_admin_refresh_token(self, admin: Admin) -> str:
+        """
+        Создает refresh JWT токен для администратора.
+
+        Args:
+            admin: Объект администратора
+
+        Returns:
+            str: JWT refresh токен
+        """
+        expire = datetime.utcnow() + timedelta(days=self.JWT_REFRESH_DAY)
+
+        to_encode = {
+            "sub": str(admin.id),
+            "email": admin.email,
+            "user_type": "admin",
+            "is_admin": True,
+            "is_super_admin": admin.is_super_admin,
+            "exp": expire,
+            "iat": datetime.utcnow(),
+            "type": "refresh",
+        }
+
+        return jwt.encode(to_encode, self.SECRET_KEY, algorithm=self.ALGORITHM)
 
     async def get_current_user(self, token: str = Depends(oauth2_scheme)):
         credentials_exception = HTTPException(
@@ -97,10 +107,14 @@ class AuthService:
             )
         try:
             # Decode JWT
-            payload = jwt.decode(token, self.SECRET_KEY, algorithms=self.ALGORITHM)
+            print(f"Decoding token with algorithm: {self.ALGORITHM}")
+            payload = jwt.decode(token, self.SECRET_KEY, algorithms=[self.ALGORITHM])
+            print(f"Decoded payload: {payload}")
             try:
-                user_data = UserDataFromToken(**payload)
+                user_data = AdminUserDataFromToken(**payload)
+                print(f"Validated user data: {user_data}")
             except ValidationError as e:
+                print(f"Validation error: {e}")
                 raise HTTPException(
                     status_code=401,
                     detail="Invalid token payload",
@@ -108,23 +122,25 @@ class AuthService:
                 )
             return user_data
         except ExpiredSignatureError:
+            print("Token expired")
             raise HTTPException(
                 status_code=401,
                 detail="Token has expired",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        except JWTError:
+        except JWTError as e:
+            print(f"JWT error: {e}")
             raise HTTPException(
                 status_code=401,
                 detail="Could not validate credentials",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    async def get_user_data_from_token(self, token: str) -> UserDataFromToken:
+    async def get_user_data_from_token(self, token: str) -> AdminUserDataFromToken:
         try:
             payload = jwt.decode(token, self.SECRET_KEY, algorithms=self.ALGORITHM)
             try:
-                user_data = UserDataFromToken(**payload)
+                user_data = AdminUserDataFromToken(**payload)
             except ValidationError as e:
                 raise HTTPException(
                     status_code=401,
@@ -158,13 +174,9 @@ class AuthService:
                 detail="Невірний email або пароль",
             )
 
-        token_data = {"sub": str(user.id), "email": user.email}
-        access_token = self.create_access_token(
-            token_data,
-        )
-        refresh_token = self.create_refresh_token(
-            token_data,
-        )
+        # Используем новые методы для создания токенов
+        access_token = self.create_admin_access_token(user)
+        refresh_token = self.create_admin_refresh_token(user)
 
         return {
             "access_token": access_token,
@@ -222,7 +234,7 @@ class AuthService:
     ):
         try:
             payload = self.decode_token(token)
-            user_data = UserDataFromToken(**payload)
+            user_data = AdminUserDataFromToken(**payload)
             user_id = payload.get("sub")
             print(user_data)
 
@@ -234,7 +246,7 @@ class AuthService:
 
     def decode_token(self, token: str):
         try:
-            payload = jwt.decode(token, self.SECRET_KEY, algorithms=["HS256"])
+            payload = jwt.decode(token, self.SECRET_KEY, algorithms=[self.ALGORITHM])
             return payload
         except JWTError:
             raise HTTPException(status_code=401, detail="Invalid token")

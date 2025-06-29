@@ -16,6 +16,7 @@ from auth.v1.admin.schemas.user_schema import (
 from auth.v1.admin.services.auth_services import AuthService
 from auth.v1.admin.dal.user_dal import UserDAL
 from auth.v1.admin.services.user_serveces import UserAppService
+from auth.v1.admin.depends.permissions import require_admin, require_super_admin
 from core.db import db_connector
 
 router = APIRouter()
@@ -48,6 +49,7 @@ async def list_users(
     status: UserStatus = Query(
         UserStatus.ACTIVE, description="Filter users: active, inactive or all"
     ),
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
 
@@ -65,6 +67,7 @@ async def list_users(
 # Get user statistics - ДОЛЖЕН БЫТЬ ПЕРЕД ЭНДПОИНТАМИ С ПАРАМЕТРАМИ
 @router.get("/stats")
 async def get_user_stats(
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
     """
@@ -82,6 +85,7 @@ async def get_user_stats(
 @router.get("/{id}", response_model=UserSchema)
 async def get_user_by_id(
     id: int,
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
     user = await user_app_service.service_get_user_with_profile_by_id(int(id))
@@ -93,6 +97,7 @@ async def get_user_by_id(
 @router.post("/", response_model=UserCreateResponseSchema)
 async def create_user(
     user_data: UserCreateSchema,
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
     new_user = await user_app_service.service_create_user(user_data)
@@ -105,6 +110,7 @@ async def create_user(
 async def update_user(
     id: int,
     user_data: UserUpdateSchema,
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
 
@@ -121,7 +127,9 @@ async def update_user(
 # DONE completed 11/06/2025
 @router.delete("/{id}")
 async def delete_user(
-    id: int, user_app_service: UserAppService = Depends(get_user_app_service)
+    id: int, 
+    current_admin = Depends(require_super_admin),
+    user_app_service: UserAppService = Depends(get_user_app_service)
 ):
     try:
         result = await user_app_service.service_delete_user(id)
@@ -135,12 +143,18 @@ async def delete_user(
 
 
 @router.patch("/reset-password/{id}")
-async def reset_user_password(id: int):
+async def reset_user_password(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"User {id} password reset"}
 
 
 @router.patch("/assign-role/{id}")
-async def assign_user_role(id: int):
+async def assign_user_role(
+    id: int,
+    current_admin = Depends(require_admin)
+):
     return {"message": f"Role assigned to user {id}"}
 
 
@@ -150,6 +164,7 @@ async def assign_user_role(id: int):
 async def status_user(
     id: int,
     status: UserStatusUpdate,  # Очікує {"is_active": true/false}
+    current_admin = Depends(require_admin),
     user_app_service: UserAppService = Depends(get_user_app_service),
 ):
     try:

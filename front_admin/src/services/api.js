@@ -321,52 +321,14 @@ class ApiService {
 
   // Profile operations
   async getProfile() {
-    return await this.makeRequest('/admin/auth/me');
+    return this.makeRequest('/admin/auth/profile');
   }
 
   async updateProfile(profileData) {
-    return await this.makeRequest('/admin/auth/me', {
+    return this.makeRequest('/admin/auth/profile', {
       method: 'PUT',
       body: JSON.stringify(profileData),
     });
-  }
-
-  // Statistics methods
-  async getAdminStats() {
-    return await this.makeRequest('/admin/admins/stats');
-  }
-
-  async getUserStats() {
-    return await this.makeRequest('/admin/users/stats');
-  }
-
-  async getStudentStats() {
-    return await this.makeRequest('/admin/students/stats');
-  }
-
-  async getEmployerStats() {
-    return await this.makeRequest('/admin/employers/stats');
-  }
-
-  async getAllStats() {
-    try {
-      const [adminStats, userStats, studentStats, employerStats] = await Promise.all([
-        this.getAdminStats(),
-        this.getUserStats(),
-        this.getStudentStats(),
-        this.getEmployerStats()
-      ]);
-
-      return {
-        admins: adminStats,
-        users: userStats,
-        students: studentStats,
-        employers: employerStats
-      };
-    } catch (error) {
-      console.error('Error fetching all stats:', error);
-      throw error;
-    }
   }
 }
 
