@@ -27,6 +27,9 @@ class StudentDAL(
             db, StudentRefreshToken, user_id_field="student_id"
         )
 
+    async def get_student_by_id(self, student_id):
+        return await self.get_by_id(student_id)
+
     async def get_student_by_email(self, email: str):
         return await self.get_by_email(email)
 

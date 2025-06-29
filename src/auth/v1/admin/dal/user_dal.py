@@ -14,17 +14,20 @@ from auth.v1.admin.schemas.user_schema import (
 
 
 class UserDAL(GenericDAL[User, UserProfile, UserCreateSchema, UserUpdateSchema]):
-    
+
     def __init__(self, db: AsyncSession):
         super().__init__(
             db=db,
             model_class=User,
             profile_class=UserProfile,
-            profile_relation_name="profile"
+            profile_relation_name="profile",
         )
         self.refresh_tokens = GenericRefreshTokenDAL[UserRefreshToken](
             db, UserRefreshToken, user_id_field="user_id"
         )
+
+    async def get_user_by_id(self, user_id):
+        return await self.get_by_id(user_id)
 
     async def get_user_by_email(self, email: str):
         return await self.get_by_email(email)
@@ -39,9 +42,9 @@ class UserDAL(GenericDAL[User, UserProfile, UserCreateSchema, UserUpdateSchema])
         result = await self.db.execute(
             select(User)
             .options(
-                selectinload(User.profile), 
+                selectinload(User.profile),
                 selectinload(User.user_roles),
-                selectinload(User.refresh_tokens)
+                selectinload(User.refresh_tokens),
             )
             .where(User.id == user_id)
         )
@@ -82,5 +85,5 @@ class UserDAL(GenericDAL[User, UserProfile, UserCreateSchema, UserUpdateSchema])
         return {
             "total": total_count,
             "active": active_count,
-            "inactive": inactive_count
-        } 
+            "inactive": inactive_count,
+        }
