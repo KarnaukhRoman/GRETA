@@ -136,8 +136,8 @@ async def login(
         )
 
     # Создаем токены используя новые методы
-    access_token = auth_service.create_admin_access_token(user)
-    refresh_token = auth_service.create_admin_refresh_token(user)
+    access_token = await auth_service.create_admin_access_token(user)
+    refresh_token = await auth_service.create_admin_refresh_token(user)
 
     # Сохраняем refresh токен в БД
     await token_service.create_refresh_token_record(
@@ -190,13 +190,14 @@ async def refresh_token(
         raise HTTPException(status_code=404, detail="User not found")
 
     # Создаем новый access токен
-    new_access_token = await token_service.auth_service.create_access_token(
-        data={
-            "sub": str(user.id),
-            "email": user.email,
-            "is_super_admin": user.is_super_admin,
-        }
-    )
+    # new_access_token = await token_service.auth_service.create_access_token(
+    #     data={
+    #         "sub": str(user.id),
+    #         "email": user.email,
+    #         "is_super_admin": user.is_super_admin,
+    #     }
+    # )
+    new_access_token = await token_service.auth_service.create_admin_access_token(user)
 
     return {
         "access_token": new_access_token,
@@ -230,7 +231,7 @@ async def logout(
 
     if logout_request.revoke_all and logout_request.refresh_token:
         # Отзываем все токены пользователя, кроме текущего
-        token_hash = token_service.hash_token(logout_request.refresh_token)
+        token_hash = await token_service.hash_token(logout_request.refresh_token)
         revoked_count = await token_service.revoke_all_user_tokens(
             admin_dal=admin_dal,
             user_id=1,  # TODO: получить из токена
