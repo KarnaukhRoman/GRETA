@@ -176,7 +176,7 @@ class TokenService:
             )
 
             # Проверяем тип токена
-            if payload.get("type") != "refresh_token":
+            if payload.get("type") != "refresh":
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Invalid token type",
@@ -190,7 +190,7 @@ class TokenService:
                 )
 
             # Проверяем токен в БД
-            token_hash = self.hash_token(refresh_token)
+            token_hash = await self.hash_token(refresh_token)
             db_token = await admin_dal.refresh_tokens.get_by_hash(token_hash)
 
             if not db_token:
@@ -242,7 +242,7 @@ class TokenService:
             bool: True если токен был отозван, False если не найден
         """
         try:
-            token_hash = self.hash_token(refresh_token)
+            token_hash = await self.hash_token(refresh_token)
             db_token = await admin_dal.refresh_tokens.get_by_hash(token_hash)
 
             if db_token:
