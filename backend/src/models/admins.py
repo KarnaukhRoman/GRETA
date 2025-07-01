@@ -4,7 +4,6 @@ from core.db.base import Base
 from core.db.base_token import BaseRefreshToken
 from core.db.mixins.create_update_dt import CrUpDtMixin
 from core.db.mixins.id_int_pk import IdIntPkMixin
-from core.db.mixins import RTokenMixin
 
 
 class Admin(Base, IdIntPkMixin, CrUpDtMixin):
